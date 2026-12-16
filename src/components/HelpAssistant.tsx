@@ -300,7 +300,7 @@ export function HelpAssistant() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Pergunte algo (ex: logo, garantia...)"
+              placeholder="Escreva sua dúvida aqui..."
               maxLength={120}
               className="glass-input flex-1 rounded-lg px-3 py-2 text-xs"
             />
