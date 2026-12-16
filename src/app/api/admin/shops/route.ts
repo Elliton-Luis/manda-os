@@ -99,13 +99,43 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as {
       shopId?: string;
-      action?: "add_30d" | "pause" | "activate" | "toggle_demo";
+      action?: "add_30d" | "pause" | "activate" | "toggle_demo" | "delete_demo";
       enabled?: boolean;
     };
 
     if (body.action === "toggle_demo") {
       await setDemoEnabled(Boolean(body.enabled));
       return NextResponse.json({ ok: true, demoEnabled: Boolean(body.enabled) });
+    }
+
+    // Exclusão travada no servidor EXCLUSIVAMENTE para a conta demo@mandaos.com.br
+    if (body.action === "delete_demo") {
+      const db = await ensureSchema();
+      await setDemoEnabled(false);
+      await db.execute({
+        sql: `
+          DELETE FROM service_orders
+          WHERE shop_id IN (
+            SELECT s.id FROM shops s
+            INNER JOIN users u ON u.id = s.user_id
+            WHERE u.email = 'demo@mandaos.com.br'
+          )
+        `,
+        args: [],
+      });
+      await db.execute({
+        sql: "DELETE FROM shops WHERE user_id IN (SELECT id FROM users WHERE email = 'demo@mandaos.com.br')",
+        args: [],
+      });
+      await db.execute({
+        sql: "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email = 'demo@mandaos.com.br')",
+        args: [],
+      });
+      await db.execute({
+        sql: "DELETE FROM users WHERE email = 'demo@mandaos.com.br'",
+        args: [],
+      });
+      return NextResponse.json({ ok: true });
     }
 
     const shopId = (body.shopId || "").trim();

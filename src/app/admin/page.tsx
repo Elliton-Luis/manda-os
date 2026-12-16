@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarPlus, Lock, LogOut, Pause, Play, RefreshCw } from "lucide-react";
+import {
+  CalendarPlus,
+  Download,
+  Lock,
+  LogOut,
+  Pause,
+  Play,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { formatDate } from "@/lib/format";
 
@@ -32,6 +41,7 @@ export default function AdminPage() {
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [togglingDemo, setTogglingDemo] = useState(false);
+  const [deletingDemo, setDeletingDemo] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadShops = useCallback(async () => {
@@ -66,6 +76,29 @@ export default function AdminPage() {
       }
     } finally {
       setTogglingDemo(false);
+    }
+  }
+
+  async function handleDeleteDemo() {
+    if (
+      !window.confirm(
+        "Deletar a conta demo e todos os pedidos de teste dela? (Nenhuma loja real será afetada. Você poderá recriar a demo quando liberar novamente.)"
+      )
+    ) {
+      return;
+    }
+    setDeletingDemo(true);
+    try {
+      const res = await fetch("/api/admin/shops", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_demo" }),
+      });
+      if (res.ok) {
+        await loadShops();
+      }
+    } finally {
+      setDeletingDemo(false);
     }
   }
 
@@ -187,6 +220,14 @@ export default function AdminPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <a
+              href="/api/admin/backup"
+              className="btn-glass inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
+              title="Baixar backup completo do banco (.json)"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Backup</span>
+            </a>
             <button
               type="button"
               onClick={() => void loadShops()}
@@ -198,7 +239,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={handleLogout}
-              className="btn-glass inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 text-xs font-medium text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8]/85"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>Sair</span>
@@ -259,22 +300,37 @@ export default function AdminPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={togglingDemo}
-            onClick={handleToggleDemo}
-            className={`shrink-0 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50 ${
-              demoEnabled
-                ? "border border-[#b83b45]/45 bg-[#f5e6e8]/55 text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8]"
-                : "btn-ink"
-            }`}
-          >
-            {togglingDemo
-              ? "Atualizando..."
-              : demoEnabled
-                ? "Bloquear demo"
-                : "Liberar demo"}
-          </button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={togglingDemo || deletingDemo}
+              onClick={handleToggleDemo}
+              className={`rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50 ${
+                demoEnabled
+                  ? "border border-[#b83b45]/45 bg-[#f5e6e8]/55 text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8]"
+                  : "btn-ink"
+              }`}
+            >
+              {togglingDemo
+                ? "Atualizando..."
+                : demoEnabled
+                  ? "Bloquear demo"
+                  : "Liberar demo"}
+            </button>
+
+            {shops.some((s) => s.ownerEmail === "demo@mandaos.com.br") && (
+              <button
+                type="button"
+                disabled={deletingDemo || togglingDemo}
+                onClick={handleDeleteDemo}
+                title="Remove apenas a conta demo e os pedidos de teste"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 py-2 text-xs font-medium text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8] disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{deletingDemo ? "Deletando..." : "Deletar demo"}</span>
+              </button>
+            )}
+          </div>
         </section>
 
         <h1 className="mt-6 text-xl font-semibold tracking-tight text-[#1b191a]">
