@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -37,6 +38,8 @@ function toLocalDateStr(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+const PAGE_SIZE = 10;
+
 export default function DashboardPage() {
   const router = useRouter();
   const { orders, shop, ensureShareUrl, needsAuth } = useOS();
@@ -48,6 +51,7 @@ export default function DashboardPage() {
   }, [needsAuth, router]);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<SimpleTab>("abertas");
+  const [page, setPage] = useState(1);
   const [showSummary, setShowSummary] = useState(false);
   const [showTotalValue, setShowTotalValue] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -195,6 +199,18 @@ export default function DashboardPage() {
     dateTo,
     sortBy,
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, tab, customerFilter, assigneeFilter, dateFrom, dateTo, sortBy]);
+
+  const paginatedOrders = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredOrders.slice(start, start + PAGE_SIZE);
+  }, [filteredOrders, safePage]);
 
   async function handleOpenWhatsApp(order: ServiceOrder) {
     setSharingId(order.id);
@@ -512,98 +528,137 @@ export default function DashboardPage() {
               )}
             </div>
           ) : (
-            filteredOrders.map((order) => {
-              const meta = ORDER_STATUS_META[order.status];
-              const total = calculateTotal(order);
-              const isSharing = sharingId === order.id;
+            <>
+              {paginatedOrders.map((order) => {
+                const meta = ORDER_STATUS_META[order.status];
+                const total = calculateTotal(order);
+                const isSharing = sharingId === order.id;
 
-              return (
-                <div
-                  key={order.id}
-                  className="glass-card glass-interactive group flex items-center justify-between gap-3 rounded-xl p-4 sm:px-5"
-                >
-                  <div className="min-w-0 flex-1 py-0.5">
-                    <Link
-                      href={`/os/${order.id}`}
-                      className="flex items-center gap-2"
-                    >
-                      <span className="font-mono text-xs font-medium text-[#858081]">
-                        {formatOrderNumber(order.number)}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`}
-                        />
-                        {meta.shortLabel}
-                      </span>
-                    </Link>
-
-                    <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
-                      <Link
-                        href={`/os/${order.id}`}
-                        className="truncate text-base font-semibold tracking-tight text-[#1b191a]"
-                      >
-                        {order.customerName}
-                      </Link>
-                      <Link
-                        href={`/editar/${order.id}`}
-                        title={`Editar OS ${order.number}`}
-                        aria-label={`Editar OS ${order.number}`}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#858081] transition hover:bg-[#1b191a]/[0.07] hover:text-[#1b191a]"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                    <Link
-                      href={`/os/${order.id}`}
-                      className="block truncate text-xs text-[#5c5758]"
-                    >
-                      {order.itemTitle}
-                      {order.assignedTo && (
-                        <span className="text-[#858081]">
-                          {" "}
-                          · {order.assignedTo}
+                return (
+                  <div
+                    key={order.id}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(`/os/${order.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/os/${order.id}`);
+                      }
+                    }}
+                    className="glass-card glass-interactive group flex cursor-pointer items-center justify-between gap-3 rounded-xl p-4 sm:px-5"
+                  >
+                    <div className="min-w-0 flex-1 py-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-medium text-[#858081]">
+                          {formatOrderNumber(order.number)}
                         </span>
-                      )}
-                    </Link>
-                  </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`}
+                          />
+                          {meta.shortLabel}
+                        </span>
+                      </div>
 
-                  <div className="flex shrink-0 items-center gap-2.5">
-                    <Link href={`/os/${order.id}`} className="text-right">
-                      <p className="text-sm font-semibold text-[#1b191a] sm:text-base">
-                        {formatCurrency(total)}
+                      <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
+                        <span className="truncate text-base font-semibold tracking-tight text-[#1b191a]">
+                          {order.customerName}
+                        </span>
+                        <Link
+                          href={`/editar/${order.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          title={`Editar OS ${order.number}`}
+                          aria-label={`Editar OS ${order.number}`}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#858081] transition duration-400 hover:bg-[#1b191a]/[0.07] hover:text-[#1b191a]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                      <p className="truncate text-xs text-[#5c5758]">
+                        {order.itemTitle}
+                        {order.assignedTo && (
+                          <span className="text-[#858081]">
+                            {" "}
+                            · {order.assignedTo}
+                          </span>
+                        )}
                       </p>
-                      {order.paid && (
-                        <p className="text-[11px] font-medium text-[#3a7353]">
-                          Pago
-                        </p>
-                      )}
-                    </Link>
+                    </div>
 
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-[#1b191a] sm:text-base">
+                          {formatCurrency(total)}
+                        </p>
+                        {order.paid && (
+                          <p className="text-[11px] font-medium text-[#3a7353]">
+                            Pago
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleOpenWhatsApp(order);
+                        }}
+                        disabled={isSharing}
+                        title="Enviar no WhatsApp"
+                        aria-label={`Enviar OS ${order.number} no WhatsApp`}
+                        className="btn-ink flex h-9 w-9 items-center justify-center rounded-lg disabled:opacity-60"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                      </button>
+
+                      <span
+                        aria-hidden="true"
+                        className="hidden h-8 w-8 items-center justify-center rounded-lg text-[#858081] transition duration-400 group-hover:text-[#1b191a] sm:flex"
+                      >
+                        <ChevronRight className="h-4 w-4 transition-transform duration-400 group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Paginação (só aparece quando há mais de 1 página) */}
+              {totalPages > 1 && (
+                <div className="glass-panel mt-4 flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs">
+                  <span className="text-[#5c5758]">
+                    Página <strong className="text-[#1b191a]">{safePage}</strong> de{" "}
+                    <strong className="text-[#1b191a]">{totalPages}</strong> ·{" "}
+                    {filteredOrders.length} pedidos
+                  </span>
+
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => handleOpenWhatsApp(order)}
-                      disabled={isSharing}
-                      title="Enviar no WhatsApp"
-                      aria-label={`Enviar OS ${order.number} no WhatsApp`}
-                      className="btn-ink flex h-9 w-9 items-center justify-center rounded-lg disabled:opacity-60"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="btn-glass inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-40"
                     >
-                      <MessageCircle className="h-4 w-4" />
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Anterior</span>
                     </button>
-
-                    <Link
-                      href={`/os/${order.id}`}
-                      aria-label={`Abrir OS ${order.number}`}
-                      className="hidden h-8 w-8 items-center justify-center rounded-lg text-[#858081] transition hover:bg-[#1b191a]/[0.06] hover:text-[#1b191a] sm:flex"
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() =>
+                        setPage((p) => Math.min(totalPages, p + 1))
+                      }
+                      className="btn-glass inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-40"
                     >
-                      <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                    </Link>
+                      <span>Próxima</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
-              );
-            })
+              )}
+            </>
           )}
         </section>
       </main>
