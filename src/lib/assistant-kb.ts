@@ -18,12 +18,12 @@ export interface AssistantNode {
 }
 
 export const ROOT_OPTIONS: AssistantOption[] = [
-  { id: "cat_os", label: "Criar e editar pedidos" },
-  { id: "cat_whatsapp", label: "Enviar pro cliente e imprimir" },
-  { id: "cat_equipe", label: "Minha equipe (quem fez)" },
-  { id: "cat_garantia", label: "Garantia e QR Code" },
-  { id: "cat_midia", label: "Logo da loja e fotos" },
-  { id: "cat_permissoes", label: "O que o cliente vê" },
+  { id: "cat_os", label: "Como fazer e mudar pedidos?" },
+  { id: "cat_whatsapp", label: "Como mandar no Zap e imprimir?" },
+  { id: "cat_equipe", label: "Como colocar quem fez o serviço?" },
+  { id: "cat_garantia", label: "Como funciona a garantia?" },
+  { id: "cat_midia", label: "Como colocar logo e fotos?" },
+  { id: "cat_permissoes", label: "O que o cliente consegue ver?" },
 ];
 
 export const ASSISTANT_NODES: Record<string, AssistantNode> = {
@@ -31,328 +31,329 @@ export const ASSISTANT_NODES: Record<string, AssistantNode> = {
     id: "root",
     title: "Início",
     answer:
-      "Oi! Como posso te ajudar agora? Escolha uma opção ou escreva sua dúvida:",
+      "Oi! Toque na pergunta que você precisa de ajuda:",
     options: ROOT_OPTIONS,
   },
 
-  // 1. Criar e editar pedidos
+  // 1. Pedidos e orçamentos
   cat_os: {
     id: "cat_os",
-    title: "Criar e editar pedidos",
-    answer: "O que você precisa fazer no pedido?",
+    title: "Pedidos e orçamentos",
+    answer: "Qual é a sua dúvida sobre pedidos?",
     keywords: ["ordem", "os", "pedido", "orcamento", "orçamento", "criar", "status"],
     options: [
-      { id: "os_criar", label: "Como criar um orçamento ou pedido" },
-      { id: "os_avancar", label: "Como marcar como pronto ou entregue" },
-      { id: "os_editar", label: "Como corrigir ou apagar um pedido" },
-      { id: "os_valores", label: "Colocar vários serviços, desconto e pago" },
-      { id: "root", label: "← Voltar ao início" },
+      { id: "os_criar", label: "Como criar um pedido novo?" },
+      { id: "os_avancar", label: "Como aprovar ou marcar como pronto?" },
+      { id: "os_editar", label: "Errei um dado, como arrumar?" },
+      { id: "os_valores", label: "Como colocar desconto ou marcar pago?" },
+      { id: "root", label: "← Voltar pro começo" },
     ],
   },
   os_criar: {
     id: "os_criar",
-    title: "Criar orçamento ou pedido",
+    title: "Como criar um pedido novo?",
     answer:
-      "1. Toque em **+ Nova OS** no topo da tela.\n2. Coloque o nome do cliente, WhatsApp, o que será feito e o valor.\n3. Se quiser colocar prazo, garantia ou desconto, toque em **Mais opções**.\n4. Toque em **Criar OS** — a nota já fica pronta para mandar no WhatsApp.",
+      "É bem fácil:\n1. Toque no botão preto **+ Nova OS** lá em cima.\n2. Escreva o **nome do cliente** e o **WhatsApp** dele.\n3. Escreva **o que vai fazer** e o **preço**.\n4. Toque em **Criar OS** no final.\n\nPronto! A nota já fica feita.",
     keywords: ["nova os", "criar", "cadastrar", "fazer orçamento", "abrir os", "novo pedido"],
-    actionLink: { label: "Criar pedido agora", href: "/nova" },
+    actionLink: { label: "Fazer pedido agora", href: "/nova" },
     options: [
-      { id: "os_valores", label: "Colocar vários itens ou desconto" },
-      { id: "whatsapp_enviar", label: "Como mandar no WhatsApp" },
-      { id: "cat_os", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "whatsapp_enviar", label: "Como mandar no Zap pro cliente?" },
+      { id: "os_valores", label: "Como colocar mais de um serviço?" },
+      { id: "cat_os", label: "← Outras dúvidas de pedido" },
+      { id: "root", label: "Começo" },
     ],
   },
   os_avancar: {
     id: "os_avancar",
-    title: "Marcar pronto ou entregue",
+    title: "Como aprovar ou marcar como pronto?",
     answer:
-      "Abra o pedido clicando nele na lista. Logo no começo da nota você vai ver o botão da próxima etapa:\n• **Orçamento** → *Aprovar orçamento*\n• **Aprovada** → *Iniciar serviço* ou *Marcar pronta*\n• **Em andamento** → *Marcar pronta*\n• **Pronta** → *Marcar entregue*\n\nSe precisar cancelar ou voltar uma etapa, toque no botão **•••** lá em cima.",
-    keywords: ["status", "pronta", "pronto", "entregue", "aprovada", "iniciar", "finalizar"],
+      "1. Toque no pedido na lista para abrir.\n2. Logo em cima aparece o botão preto para ir pra próxima etapa:\n• **Aprovar orçamento**\n• **Iniciar serviço** ou **Marcar pronta**\n• **Marcar entregue**\n\nSó tocar no botão e já muda na hora!",
+    keywords: ["status", "pronta", "pronto", "entregue", "aprovada", "aprovar", "iniciar", "finalizar"],
     options: [
-      { id: "whatsapp_tempo_real", label: "O cliente vê a mudança na hora?" },
-      { id: "os_editar", label: "Como corrigir um pedido" },
-      { id: "cat_os", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "whatsapp_aprovar", label: "O cliente consegue aprovar sozinho?" },
+      { id: "whatsapp_tempo_real", label: "O cliente vê quando ficar pronto?" },
+      { id: "cat_os", label: "← Outras dúvidas de pedido" },
+      { id: "root", label: "Começo" },
     ],
   },
   os_editar: {
     id: "os_editar",
-    title: "Corrigir ou apagar pedido",
+    title: "Errei um dado, como arrumar?",
     answer:
-      "Toque no **ícone de lápis** bem ao lado do nome do cliente na lista, ou no botão **Editar** ao lado do nome dentro da nota.\n\nPara apagar o pedido, entre em **Editar** e toque em **Excluir** no canto superior direito.",
-    keywords: ["editar", "alterar", "corrigir", "excluir", "apagar", "deletar"],
+      "Toque no **desenho do lápis** bem do lado do nome do cliente.\n\nVocê muda o que quiser e toca em **Salvar** lá embaixo.\n\nSe quiser **apagar o pedido**, toque em **Excluir** lá em cima nessa mesma tela.",
+    keywords: ["editar", "alterar", "corrigir", "arrumar", "errei", "excluir", "apagar"],
     options: [
-      { id: "os_avancar", label: "Como marcar como pronto" },
-      { id: "cat_os", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "os_avancar", label: "Como marcar como pronto?" },
+      { id: "cat_os", label: "← Outras dúvidas de pedido" },
+      { id: "root", label: "Começo" },
     ],
   },
   os_valores: {
     id: "os_valores",
-    title: "Vários serviços, desconto e pago",
+    title: "Mais itens, desconto e pago",
     answer:
-      "No formulário do pedido, toque em **+ Adicionar item** para colocar peças e mão de obra separados — o valor total é somado sozinho e sai detalhado na nota.\n\nPara colocar **desconto** ou marcar como **Pago** (PIX, cartão ou dinheiro), toque em **Mais opções** ou no botão **•••** dentro da nota.",
+      "**Para colocar mais de um serviço ou peça:**\nToque em **+ Adicionar item** e coloque cada preço separado. A conta soma sozinha.\n\n**Para dar desconto ou marcar Pago:**\nToque em **Mais opções** no pedido (ou nos **3 pontinhos •••** lá em cima da nota).",
     keywords: ["valor", "preco", "preço", "desconto", "pago", "pix", "itens", "peças"],
     options: [
-      { id: "whatsapp_pdf", label: "Como imprimir ou salvar a nota" },
-      { id: "cat_os", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "whatsapp_pdf", label: "Como imprimir a nota?" },
+      { id: "cat_os", label: "← Outras dúvidas de pedido" },
+      { id: "root", label: "Começo" },
     ],
   },
 
-  // 2. Enviar pro cliente e imprimir
+  // 2. Zap e impressão
   cat_whatsapp: {
     id: "cat_whatsapp",
-    title: "Enviar pro cliente e imprimir",
-    answer: "Como você quer enviar a nota para o seu cliente?",
+    title: "Zap e impressão",
+    answer: "O que você quer saber sobre mandar pro cliente?",
     keywords: ["whatsapp", "zap", "link", "pdf", "imprimir", "enviar", "mandar"],
     options: [
-      { id: "whatsapp_enviar", label: "Como mandar no WhatsApp" },
-      { id: "whatsapp_tempo_real", label: "O cliente vê quando ficar pronto?" },
-      { id: "whatsapp_pdf", label: "Como imprimir ou salvar em PDF" },
-      { id: "whatsapp_aprovar", label: "Como o cliente aprova o orçamento" },
-      { id: "root", label: "← Voltar ao início" },
+      { id: "whatsapp_enviar", label: "Como mandar a nota no Zap?" },
+      { id: "whatsapp_aprovar", label: "Um cliente consegue aprovar um orçamento?" },
+      { id: "whatsapp_tempo_real", label: "Preciso mandar outro link quando ficar pronto?" },
+      { id: "whatsapp_pdf", label: "Como imprimir ou salvar a nota?" },
+      { id: "root", label: "← Voltar pro começo" },
     ],
   },
   whatsapp_enviar: {
     id: "whatsapp_enviar",
-    title: "Mandar no WhatsApp",
+    title: "Como mandar no Zap?",
     answer:
-      "Toque no ícone do **WhatsApp** direto no pedido na lista (ou no botão **WhatsApp** no topo da nota).\n\nO aplicativo já abre a conversa com o cliente com a mensagem pronta e o link da nota — é só tocar em enviar.",
-    keywords: ["mandar", "enviar whatsapp", "compartilhar", "mensagem"],
+      "1. Toque no **botão preto do WhatsApp** do lado do pedido.\n2. O seu WhatsApp já vai abrir na conversa do cliente com a mensagem pronta.\n3. Aí é só tocar na setinha de enviar!",
+    keywords: ["mandar", "enviar whatsapp", "compartilhar", "mensagem", "zap"],
     options: [
-      { id: "whatsapp_tempo_real", label: "O link atualiza quando eu mudar?" },
-      { id: "whatsapp_aprovar", label: "Como o cliente aprova pelo celular" },
-      { id: "cat_whatsapp", label: "← Voltar" },
-      { id: "root", label: "Início" },
-    ],
-  },
-  whatsapp_tempo_real: {
-    id: "whatsapp_tempo_real",
-    title: "Atualização na hora",
-    answer:
-      "Sim! O mesmo link que você mandou no começo serve até o final do serviço.\n\nMesmo que o cliente deixe a página aberta no celular, ela **atualiza sozinha** em poucos segundos — não precisa mandar outro link.",
-    keywords: ["atualiza", "tempo real", "recarregar", "sozinha", "na hora"],
-    options: [
-      { id: "os_avancar", label: "Como marcar como pronto" },
-      { id: "cat_whatsapp", label: "← Voltar" },
-      { id: "root", label: "Início" },
-    ],
-  },
-  whatsapp_pdf: {
-    id: "whatsapp_pdf",
-    title: "Imprimir ou salvar em PDF",
-    answer:
-      "Abra o pedido e toque no botão **PDF** no topo. Depois escolha **Salvar como PDF** ou a sua impressora.\n\nA nota já sai certinha ocupando uma folha inteira, com sua logo, o valor de cada serviço, a garantia e o **QR Code** no rodapé.",
-    keywords: ["pdf", "imprimir", "impressora", "folha", "papel"],
-    options: [
-      { id: "garantia_como", label: "Para que serve o QR Code na nota" },
-      { id: "midia_logo", label: "Como colocar minha logo na nota" },
-      { id: "cat_whatsapp", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "whatsapp_aprovar", label: "O cliente consegue aprovar o orçamento?" },
+      { id: "whatsapp_tempo_real", label: "Preciso mandar outro link depois?" },
+      { id: "cat_whatsapp", label: "← Outras dúvidas de Zap" },
+      { id: "root", label: "Começo" },
     ],
   },
   whatsapp_aprovar: {
     id: "whatsapp_aprovar",
-    title: "Aprovação do cliente",
+    title: "Um cliente consegue aprovar um orçamento?",
     answer:
-      "Enquanto o pedido estiver como **Orçamento**, o cliente vê um botão **Aprovar orçamento** no link que recebeu.\n\nQuando ele tocar em aprovar, o pedido já muda para **Aprovada** automaticamente no seu painel.",
-    keywords: ["aprovar", "aprovacao", "aprovação", "cliente aprova"],
+      "**Sim!** Quando você manda um orçamento no Zap, o cliente abre o link e vê um botão **Aprovar orçamento**.\n\nQuando ele aperta esse botão, o pedido já muda para **Aprovada** sozinho no seu celular!",
+    keywords: ["aprovar", "aprovacao", "aprovação", "cliente aprova", "consegue aprovar"],
     options: [
-      { id: "permissoes_quem", label: "O cliente pode mudar o valor?" },
-      { id: "cat_whatsapp", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "permissoes_quem", label: "O cliente pode mudar o preço?" },
+      { id: "os_avancar", label: "Como marcar como pronto depois?" },
+      { id: "cat_whatsapp", label: "← Outras dúvidas de Zap" },
+      { id: "root", label: "Começo" },
+    ],
+  },
+  whatsapp_tempo_real: {
+    id: "whatsapp_tempo_real",
+    title: "Preciso mandar outro link depois?",
+    answer:
+      "**Não precisa!** O mesmo link que você mandou no começo atualiza sozinho.\n\nQuando você mudar para **Pronta**, o cliente vê na hora na tela dele sem precisar fazer nada.",
+    keywords: ["atualiza", "outro link", "recarregar", "sozinha", "na hora"],
+    options: [
+      { id: "os_avancar", label: "Como mudar para pronto?" },
+      { id: "cat_whatsapp", label: "← Outras dúvidas de Zap" },
+      { id: "root", label: "Começo" },
+    ],
+  },
+  whatsapp_pdf: {
+    id: "whatsapp_pdf",
+    title: "Como imprimir ou salvar a nota?",
+    answer:
+      "1. Abra o pedido.\n2. Toque no botão **PDF** lá em cima.\n3. Escolha **Salvar como PDF** ou a sua impressora.\n\nA nota sai certinha em 1 folha inteira, com o preço de cada item e a garantia.",
+    keywords: ["pdf", "imprimir", "impressora", "folha", "papel"],
+    options: [
+      { id: "garantia_como", label: "Pra que serve o quadradinho (QR Code) no final?" },
+      { id: "midia_logo", label: "Como colocar a foto da minha loja na nota?" },
+      { id: "cat_whatsapp", label: "← Outras dúvidas de Zap" },
+      { id: "root", label: "Começo" },
     ],
   },
 
-  // 3. Minha equipe
+  // 3. Equipe
   cat_equipe: {
     id: "cat_equipe",
-    title: "Minha equipe",
-    answer: "Veja como controlar quem fez cada serviço:",
+    title: "Quem fez o serviço",
+    answer: "O que você quer fazer sobre quem trabalha com você?",
     keywords: ["equipe", "responsavel", "responsável", "tecnico", "técnico", "funcionario", "trabalhador"],
     options: [
-      { id: "equipe_cadastrar", label: "Como cadastrar minha equipe" },
-      { id: "equipe_trocar", label: "Como trocar quem fez o serviço" },
-      { id: "equipe_filtrar", label: "Ver todos os serviços de uma pessoa" },
-      { id: "root", label: "← Voltar ao início" },
+      { id: "equipe_cadastrar", label: "Como cadastrar quem trabalha comigo?" },
+      { id: "equipe_trocar", label: "Como trocar quem fez o serviço?" },
+      { id: "equipe_filtrar", label: "Como ver o que cada pessoa fez?" },
+      { id: "root", label: "← Voltar pro começo" },
     ],
   },
   equipe_cadastrar: {
     id: "equipe_cadastrar",
-    title: "Cadastrar equipe",
+    title: "Como cadastrar quem trabalha comigo?",
     answer:
-      "1. Toque no ícone de **Engrenagem** lá em cima.\n2. Em **Responsáveis pelo serviço**, escreva o nome de cada pessoa e toque em **Adicionar**.\n3. Toque em **Salvar**.\n\nSe você trabalha sozinho (só 1 nome cadastrado), seu nome já entra sozinho em todo pedido novo!",
+      "1. Toque na **rodinha (engrenagem)** lá em cima.\n2. Em **Responsáveis pelo serviço**, escreva o nome da pessoa e toque em **Adicionar**.\n3. Toque em **Salvar** lá embaixo.\n\nSe você trabalha sozinho (só 1 nome), o seu nome já entra sozinho em todo pedido!",
     keywords: ["cadastrar responsavel", "adicionar tecnico", "colocar responsavel", "equipe"],
-    actionLink: { label: "Abrir configurações da loja", href: "/configuracoes" },
+    actionLink: { label: "Ir para Minha loja", href: "/configuracoes" },
     options: [
-      { id: "equipe_trocar", label: "Como trocar o responsável do pedido" },
-      { id: "equipe_filtrar", label: "Ver serviços de cada pessoa" },
+      { id: "equipe_trocar", label: "Como trocar quem fez um pedido?" },
+      { id: "equipe_filtrar", label: "Como ver o que cada um fez?" },
       { id: "cat_equipe", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
   equipe_trocar: {
     id: "equipe_trocar",
-    title: "Trocar responsável",
+    title: "Como trocar quem fez o serviço?",
     answer:
-      "Ao criar ou editar um pedido, olhe a linha **Responsável** (logo abaixo do valor total) e toque em **Trocar**.\n\nVocê pode escolher outra pessoa da equipe ou digitar um nome na hora.",
+      "Dentro do pedido (na hora de criar ou editar), olhe a linha **Responsável** logo abaixo do preço total.\n\nToque em **Trocar** e escolha o nome da pessoa!",
     keywords: ["trocar responsavel", "mudar tecnico", "quem fez"],
     options: [
-      { id: "equipe_filtrar", label: "Filtrar pedidos por pessoa" },
+      { id: "equipe_filtrar", label: "Como ver o que cada pessoa fez?" },
       { id: "cat_equipe", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
   equipe_filtrar: {
     id: "equipe_filtrar",
-    title: "Filtrar pedidos por pessoa e data",
+    title: "Como ver o que cada pessoa fez?",
     answer:
-      "Na lista de pedidos, toque no botão **Filtros** ao lado da busca.\n\nLá você pode filtrar por **Responsável**, **Período** (*Hoje, 7 dias, 30 dias* ou escolher a data), **Nome do cliente** e ainda ordenar por **Maior valor** ou **Nome**.",
-    keywords: ["filtrar", "filtro", "relatorio", "data", "periodo"],
-    actionLink: { label: "Ir para meus pedidos", href: "/app" },
+      "1. Na tela dos pedidos, toque no botão **Filtros** do lado da busca.\n2. Escolha o nome da pessoa em **Responsável**.\n\nVocê também pode escolher a **data** (*Hoje, 7 dias, 30 dias*) para ver quanto cada um fez no mês!",
+    keywords: ["filtrar", "filtro", "relatorio", "data", "periodo", "mes"],
+    actionLink: { label: "Ver meus pedidos", href: "/app" },
     options: [
       { id: "cat_equipe", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
 
-  // 4. Garantia e QR Code
+  // 4. Garantia
   cat_garantia: {
     id: "cat_garantia",
-    title: "Garantia e QR Code",
-    answer: "Veja como a nota de garantia protege você e seu cliente:",
+    title: "Garantia",
+    answer: "O que você quer saber sobre a garantia?",
     keywords: ["garantia", "qr", "qrcode", "selo", "autentica", "falsificar", "fraude"],
     options: [
-      { id: "garantia_como", label: "Por que a nota não pode ser falsificada?" },
-      { id: "garantia_verificar", label: "Como conferir a garantia pelo QR Code" },
-      { id: "garantia_prazo", label: "Como mudar os dias e regras de garantia" },
-      { id: "root", label: "← Voltar ao início" },
+      { id: "garantia_como", label: "O cliente consegue falsificar a nota?" },
+      { id: "garantia_verificar", label: "Como ver se a garantia ainda vale?" },
+      { id: "garantia_prazo", label: "Como mudar os dias de garantia?" },
+      { id: "root", label: "← Voltar pro começo" },
     ],
   },
   garantia_como: {
     id: "garantia_como",
-    title: "Nota de garantia segura",
+    title: "O cliente consegue falsificar a nota?",
     answer:
-      "Cada nota ganha um **código exclusivo** (`MND-XXXX-XXXX-XXXX`) e um **QR Code** ligados aos dados originais salvos no sistema.\n\nSe alguém tentar alterar o valor, a data ou os dias de garantia em um print ou papel impresso, basta ler o QR Code para ver na hora os dados verdadeiros.",
-    keywords: ["assinatura", "antifalsificacao", "nao falsificavel", "falsa"],
+      "**Não consegue!** Toda nota tem um **código único** e um **QR Code** no final.\n\nSe alguém tentar mexer no preço ou na data no papel ou num print, quando você lê o QR Code aparece o valor e a data verdadeiros que estão salvos no sistema.",
+    keywords: ["assinatura", "antifalsificacao", "nao falsificavel", "falsa", "falsificar"],
     options: [
-      { id: "garantia_verificar", label: "Como conferir quando o cliente voltar" },
-      { id: "garantia_prazo", label: "Mudar dias de garantia padrão" },
+      { id: "garantia_verificar", label: "Como conferir usando o celular?" },
+      { id: "garantia_prazo", label: "Como mudar os dias de garantia?" },
       { id: "cat_garantia", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
   garantia_verificar: {
     id: "garantia_verificar",
-    title: "Conferir garantia pelo QR Code",
+    title: "Como ver se a garantia ainda vale?",
     answer:
-      "Quando o cliente voltar com a nota, aponte a câmera do seu celular para o **QR Code** no rodapé.\n\nVai abrir uma tela oficial mostrando:\n• Selo verde **Nota autêntica**\n• Se a garantia ainda está **dentro do prazo** ou **vencida**\n• O **valor e serviço oficiais** para você comparar na hora.",
-    keywords: ["verificar", "escanear", "ler qr", "conferir garantia"],
+      "1. Abra a câmera do seu celular.\n2. Aponte para o **QR Code** no final da nota do cliente.\n3. Toque no link que aparecer.\n\nVai abrir uma tela verde dizendo **Nota autêntica**, o valor oficial e se a garantia ainda está no prazo ou já venceu!",
+    keywords: ["verificar", "escanear", "ler qr", "conferir garantia", "vale"],
     options: [
-      { id: "garantia_prazo", label: "Mudar prazo de garantia" },
+      { id: "garantia_prazo", label: "Como mudar os dias de garantia?" },
       { id: "cat_garantia", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
   garantia_prazo: {
     id: "garantia_prazo",
-    title: "Dias e regras de garantia",
+    title: "Como mudar os dias de garantia?",
     answer:
-      "Toque na **Engrenagem → Mais detalhes** para definir a quantidade padrão de dias de garantia e o texto das regras que aparece no rodapé das notas.\n\nSe um pedido específico tiver garantia diferente, você pode mudar só nele em **Mais opções**.",
+      "1. Toque na **rodinha (engrenagem)** lá em cima.\n2. Toque em **Mais detalhes**.\n3. Mude os **dias de garantia** e o texto das suas regras.\n4. Toque em **Salvar**.",
     keywords: ["prazo", "dias", "termos", "condicoes", "regras"],
-    actionLink: { label: "Configurar garantia", href: "/configuracoes" },
+    actionLink: { label: "Mudar garantia agora", href: "/configuracoes" },
     options: [
       { id: "cat_garantia", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
 
-  // 5. Logo da loja e fotos
+  // 5. Logo e fotos
   cat_midia: {
     id: "cat_midia",
-    title: "Logo da loja e fotos",
-    answer: "Deixe as notas com a cara da sua loja e registre fotos do serviço:",
+    title: "Logo e fotos",
+    answer: "O que você quer colocar de imagem?",
     keywords: ["logo", "foto", "fotos", "imagem", "camera", "recorte"],
     options: [
-      { id: "midia_logo", label: "Como colocar a logo da minha loja" },
-      { id: "midia_fotos", label: "Como anexar fotos do serviço no pedido" },
-      { id: "midia_loja", label: "Mudar nome, WhatsApp e endereço" },
-      { id: "root", label: "← Voltar ao início" },
+      { id: "midia_logo", label: "Como colocar a foto da minha loja?" },
+      { id: "midia_fotos", label: "Como colocar foto do serviço no pedido?" },
+      { id: "midia_loja", label: "Como mudar o nome e endereço da loja?" },
+      { id: "root", label: "← Voltar pro começo" },
     ],
   },
   midia_logo: {
     id: "midia_logo",
-    title: "Colocar a logo da loja",
+    title: "Como colocar a foto da minha loja?",
     answer:
-      "1. Toque na **Engrenagem** no topo.\n2. Ao lado de *Logo da loja*, toque em **Enviar**.\n3. Arraste a imagem e ajuste o zoom para enquadrar certinho no quadrado.\n4. Toque em **Usar logo** e depois em **Salvar**.\n\nSua logo aparece no topo do sistema, no link do cliente e na impressão.",
-    keywords: ["logo", "logotipo", "recortar", "borda", "icone"],
-    actionLink: { label: "Colocar minha logo", href: "/configuracoes" },
+      "1. Toque na **rodinha (engrenagem)** lá em cima.\n2. Toque em **Enviar** do lado de *Logo da loja*.\n3. Arraste a imagem com o dedo para deixar certinha no quadrado.\n4. Toque em **Usar logo** e depois em **Salvar**.\n\nPronto! Sua logo aparece no site e nas notas dos clientes.",
+    keywords: ["logo", "logotipo", "recortar", "borda", "icone", "foto da loja"],
+    actionLink: { label: "Colocar logo agora", href: "/configuracoes" },
     options: [
-      { id: "midia_fotos", label: "Como anexar fotos no pedido" },
+      { id: "midia_fotos", label: "Como colocar foto do serviço?" },
       { id: "cat_midia", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
   midia_fotos: {
     id: "midia_fotos",
-    title: "Anexar fotos do serviço",
+    title: "Como colocar foto do serviço?",
     answer:
-      "Ao criar ou editar um pedido, toque em **Adicionar foto** (você pode colocar até 3 fotos da câmera ou da galeria).\n\nO sistema diminui o peso da foto sozinho para enviar bem rápido pelo celular — ótimo para registrar como o item chegou ou o serviço pronto.",
+      "Dentro do pedido, toque em **Adicionar foto** (dá para colocar até 3 fotos).\n\nVocê pode tirar foto na hora pela câmera ou escolher da galeria. É ótimo para mostrar como o item chegou ou como ficou pronto!",
     keywords: ["fotos", "anexar", "camera", "galeria", "tirar foto"],
     options: [
-      { id: "midia_logo", label: "Como colocar logo da loja" },
+      { id: "midia_logo", label: "Como colocar a logo da loja?" },
       { id: "cat_midia", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
   midia_loja: {
     id: "midia_loja",
-    title: "Dados da loja",
+    title: "Como mudar nome e endereço da loja?",
     answer:
-      "Na **Engrenagem (Minha loja)** você muda o nome da sua empresa, seu WhatsApp, endereço e CPF/CNPJ.\n\nEssas informações saem automaticamente no topo de toda nota enviada aos clientes.",
+      "1. Toque na **rodinha (engrenagem)** lá em cima.\n2. Escreva o nome da sua loja, seu WhatsApp e seu endereço.\n3. Toque em **Salvar**.\n\nTudo isso já sai certinho no topo das notas.",
     keywords: ["endereco", "endereço", "cnpj", "cpf", "dados da loja", "configuracoes"],
     actionLink: { label: "Abrir Minha loja", href: "/configuracoes" },
     options: [
       { id: "cat_midia", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
 
-  // 6. O que o cliente vê e segurança
+  // 6. Permissões e segurança
   cat_permissoes: {
     id: "cat_permissoes",
-    title: "O que o cliente vê",
-    answer: "Veja o que fica visível para o cliente e como seus dados ficam protegidos:",
-    keywords: ["permissao", "permissão", "quem pode", "seguranca", "segurança", "privacidade", "lgpd"],
+    title: "O que o cliente vê?",
+    answer: "Qual é a sua dúvida?",
+    keywords: ["permissao", "permissão", "quem pode", "seguranca", "segurança", "privacidade"],
     options: [
-      { id: "permissoes_quem", label: "O que o cliente pode fazer no link?" },
-      { id: "permissoes_seguranca", label: "Os dados dos clientes ficam seguros?" },
-      { id: "root", label: "← Voltar ao início" },
+      { id: "permissoes_quem", label: "O cliente pode mudar o preço ou ver outros pedidos?" },
+      { id: "permissoes_seguranca", label: "O número do cliente fica escondido?" },
+      { id: "root", label: "← Voltar pro começo" },
     ],
   },
   permissoes_quem: {
     id: "permissoes_quem",
-    title: "O que o cliente vê",
+    title: "O cliente pode mudar o preço?",
     answer:
-      "**Você (dono da conta):** cria, edita e apaga pedidos, muda status, controla pagamentos, vê seu faturamento e gerencia a equipe.\n\n**Seu cliente (pelo link):** só vê a própria nota, pode baixar/imprimir o PDF, chamar sua loja no WhatsApp e clicar em **Aprovar orçamento**. Ele **nunca** vê seu painel, outros clientes nem consegue alterar valores.",
-    keywords: ["quem pode", "cliente ve", "cliente vê", "editar valores", "painel"],
+      "**Nunca!** Pelo link que você manda no Zap, o cliente **só consegue ver a nota dele**, imprimir o PDF, te chamar no Zap e apertar **Aprovar orçamento**.\n\nEle **não consegue** mudar preço, nem apagar nada, nem ver os seus outros clientes.",
+    keywords: ["quem pode", "cliente ve", "cliente vê", "mudar preco", "mudar preço", "alterar"],
     options: [
-      { id: "permissoes_seguranca", label: "Os dados ficam protegidos?" },
+      { id: "permissoes_seguranca", label: "O número do cliente fica seguro?" },
       { id: "cat_permissoes", label: "← Voltar" },
-      { id: "root", label: "Início" },
+      { id: "root", label: "Começo" },
     ],
   },
   permissoes_seguranca: {
     id: "permissoes_seguranca",
-    title: "Proteção dos dados",
+    title: "Os dados ficam seguros?",
     answer:
-      "• Cada loja tem sua própria conta separada por login e senha.\n• O número de WhatsApp do cliente fica protegido no banco e aparece escondido no link público (`(11) •••••-1122`).\n• Cada nota tem um link exclusivo impossível de adivinhar e garantia com QR Code verificável.",
-    keywords: ["criptografia", "vazamento", "senha", "telefone", "seguro"],
+      "**Sim!**\n• Só você entra na sua conta com seu e-mail e senha.\n• O telefone do cliente fica protegido e aparece tampado no link (`(11) •••••-1122`).\n• Ninguém consegue adivinhar o link de outro cliente.",
+    keywords: ["criptografia", "vazamento", "senha", "telefone", "seguro", "escondido"],
     options: [
-      { id: "garantia_como", label: "Como funciona a garantia segura" },
-      { id: "root", label: "← Voltar ao início" },
+      { id: "garantia_como", label: "O cliente consegue falsificar a nota?" },
+      { id: "root", label: "← Voltar pro começo" },
     ],
   },
 };
@@ -400,7 +401,7 @@ export function findBestNodeForQuery(query: string): AssistantNode {
     id: "fallback",
     title: "Ajuda",
     answer:
-      "Não entendi certinho essa pergunta, mas escolha um dos assuntos abaixo que eu te explico passo a passo:",
+      "Não entendi bem o que você escreveu, mas toque numa pergunta abaixo que eu te ajudo:",
     options: ROOT_OPTIONS,
   };
 }
