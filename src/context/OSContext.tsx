@@ -3,6 +3,11 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { OrderStatus, ServiceOrder, ShopProfile } from "@/types/os";
 import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
+import {
+  buildShortShareUrl,
+  generateClientShareCode,
+  publishSharedOrder,
+} from "@/lib/share";
 
 const STORAGE_KEYS = {
   orders: "os-facil:v1:orders",
@@ -24,7 +29,8 @@ interface OSContextValue {
   updateOrderStatus: (id: string, status: OrderStatus) => void;
   toggleOrderPaid: (id: string, paymentMethod?: string) => void;
   deleteOrder: (id: string) => void;
-  getOrderById: (id: string) => ServiceOrder | undefined;
+  getOrderById: (idOrCode: string) => ServiceOrder | undefined;
+  ensureShareUrl: (order: ServiceOrder) => Promise<string>;
   updateShop: (profile: ShopProfile) => void;
   resetDemoData: () => void;
 }
@@ -95,27 +101,42 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
     }
   }, [nextNumber, hydrated]);
 
+  function syncOrderInBackground(order: ServiceOrder, currentShop: ShopProfile) {
+    if (!order.shareCode) return;
+    void publishSharedOrder(order, currentShop);
+  }
+
   function createOrder(input: NewOrderInput): ServiceOrder {
     const nowIso = new Date().toISOString();
     const num = nextNumber;
+    const shareCode = generateClientShareCode(6);
     const newOrder: ServiceOrder = {
       ...input,
       id: `os-${num}`,
+      shareCode,
       number: num,
       createdAt: nowIso,
       updatedAt: nowIso,
     };
     setOrders((prev) => [newOrder, ...prev]);
     setNextNumber((prev) => prev + 1);
+    syncOrderInBackground(newOrder, shop);
     return newOrder;
   }
 
   function updateOrder(id: string, input: Partial<NewOrderInput>) {
     const nowIso = new Date().toISOString();
     setOrders((prev) =>
-      prev.map((order) =>
-        order.id === id ? { ...order, ...input, updatedAt: nowIso } : order
-      )
+      prev.map((order) => {
+        if (order.id !== id) return order;
+        const updated: ServiceOrder = {
+          ...order,
+          ...input,
+          updatedAt: nowIso,
+        };
+        syncOrderInBackground(updated, shop);
+        return updated;
+      })
     );
   }
 
@@ -129,12 +150,16 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
       prev.map((order) => {
         if (order.id !== id) return order;
         const nextPaid = !order.paid;
-        return {
+        const updated: ServiceOrder = {
           ...order,
           paid: nextPaid,
-          paymentMethod: nextPaid ? paymentMethod || order.paymentMethod || "PIX" : undefined,
+          paymentMethod: nextPaid
+            ? paymentMethod || order.paymentMethod || "PIX"
+            : undefined,
           updatedAt: nowIso,
         };
+        syncOrderInBackground(updated, shop);
+        return updated;
       })
     );
   }
@@ -143,8 +168,31 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
     setOrders((prev) => prev.filter((order) => order.id !== id));
   }
 
-  function getOrderById(id: string) {
-    return orders.find((order) => order.id === id);
+  function getOrderById(idOrCode: string) {
+    const target = idOrCode.toLowerCase();
+    return orders.find(
+      (order) =>
+        order.id.toLowerCase() === target ||
+        order.shareCode?.toLowerCase() === target
+    );
+  }
+
+  async function ensureShareUrl(order: ServiceOrder): Promise<string> {
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const code = order.shareCode || generateClientShareCode(6);
+    const withCode: ServiceOrder = order.shareCode
+      ? order
+      : { ...order, shareCode: code };
+
+    if (!order.shareCode) {
+      setOrders((prev) =>
+        prev.map((o) => (o.id === order.id ? { ...o, shareCode: code } : o))
+      );
+    }
+
+    const res = await publishSharedOrder(withCode, shop);
+    const finalCode = res?.code || code;
+    return buildShortShareUrl(origin, finalCode);
   }
 
   function updateShop(profile: ShopProfile) {
@@ -176,6 +224,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
         toggleOrderPaid,
         deleteOrder,
         getOrderById,
+        ensureShareUrl,
         updateShop,
         resetDemoData,
       }}

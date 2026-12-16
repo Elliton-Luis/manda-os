@@ -15,6 +15,7 @@ export interface OrderItem {
 
 export interface ServiceOrder {
   id: string;
+  shareCode?: string;
   number: number;
   createdAt: string;
   updatedAt: string;

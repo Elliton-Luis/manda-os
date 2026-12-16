@@ -1,72 +1,74 @@
 import { ServiceOrder, ShopProfile } from "@/types/os";
 
-export interface SharedOrderPayload {
-  o: ServiceOrder;
-  s: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+export interface SharedOrderRecord {
+  order: ServiceOrder;
+  shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+  updatedAt: string;
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
+
+export function generateClientShareCode(length = 6): string {
+  let code = "";
+  for (let i = 0; i < length; i++) {
+    const idx = Math.floor(Math.random() * CODE_ALPHABET.length);
+    code += CODE_ALPHABET[idx];
   }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return code;
 }
 
-function base64UrlToBytes(base64Url: string): Uint8Array {
-  const padded =
-    base64Url.replace(/-/g, "+").replace(/_/g, "/") +
-    "===".slice((base64Url.length + 3) % 4);
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
+export function buildShortShareUrl(origin: string, code: string): string {
+  if (!origin) return "";
+  return `${origin}/os/${code}`;
 }
 
-export function encodeSharePayload(
+export async function publishSharedOrder(
   order: ServiceOrder,
   shop: ShopProfile
-): string {
-  const payload: SharedOrderPayload = {
-    o: order,
-    s: {
-      name: shop.name,
-      phone: shop.phone,
-      address: shop.address,
-      document: shop.document,
-      terms: shop.terms,
-    },
-  };
-  const json = JSON.stringify(payload);
-  const bytes = new TextEncoder().encode(json);
-  return bytesToBase64Url(bytes);
-}
-
-export function decodeSharePayload(
-  encoded?: string | null
-): SharedOrderPayload | null {
-  if (!encoded) return null;
+): Promise<{ code: string; persistent: boolean } | null> {
   try {
-    const bytes = base64UrlToBytes(encoded);
-    const json = new TextDecoder().decode(bytes);
-    const parsed = JSON.parse(json) as SharedOrderPayload;
-    if (!parsed?.o?.id || !parsed?.o?.customerName || !parsed?.s?.name) {
-      return null;
-    }
-    return parsed;
+    const res = await fetch("/api/os", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: order.shareCode,
+        order,
+        shop,
+      }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as { code: string; persistent: boolean };
   } catch {
     return null;
   }
 }
 
-export function buildShareUrl(
-  origin: string,
-  order: ServiceOrder,
-  shop: ShopProfile
-): string {
-  if (!origin) return "";
-  const encoded = encodeSharePayload(order, shop);
-  return `${origin}/os/${order.id}?d=${encoded}`;
+export async function fetchSharedOrder(
+  code: string
+): Promise<SharedOrderRecord | null> {
+  try {
+    const res = await fetch(`/api/os/${encodeURIComponent(code)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as SharedOrderRecord;
+  } catch {
+    return null;
+  }
+}
+
+export async function approveSharedOrder(
+  code: string
+): Promise<SharedOrderRecord | null> {
+  try {
+    const res = await fetch(`/api/os/${encodeURIComponent(code)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "approve" }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as SharedOrderRecord;
+  } catch {
+    return null;
+  }
 }

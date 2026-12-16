@@ -19,16 +19,16 @@ import {
   formatCurrency,
   formatOrderNumber,
 } from "@/lib/format";
-import { buildShareUrl } from "@/lib/share";
 import { ServiceOrder } from "@/types/os";
 
 type SimpleTab = "abertas" | "prontas" | "todas";
 
 export default function DashboardPage() {
-  const { orders, shop } = useOS();
+  const { orders, shop, ensureShareUrl } = useOS();
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<SimpleTab>("abertas");
   const [showSummary, setShowSummary] = useState(false);
+  const [sharingId, setSharingId] = useState<string | null>(null);
 
   const stats = useMemo(() => {
     const open = orders.filter(
@@ -74,9 +74,15 @@ export default function DashboardPage() {
     });
   }, [orders, search, tab]);
 
-  function getPublicUrl(order: ServiceOrder) {
-    if (typeof window === "undefined") return "";
-    return buildShareUrl(window.location.origin, order, shop);
+  async function handleOpenWhatsApp(order: ServiceOrder) {
+    setSharingId(order.id);
+    try {
+      const shortUrl = await ensureShareUrl(order);
+      const href = buildWhatsAppUrl(order, shop, shortUrl);
+      window.open(href, "_blank", "noopener,noreferrer");
+    } finally {
+      setSharingId(null);
+    }
   }
 
   return (
@@ -199,11 +205,7 @@ export default function DashboardPage() {
             filteredOrders.map((order) => {
               const meta = ORDER_STATUS_META[order.status];
               const total = calculateTotal(order);
-              const whatsappHref = buildWhatsAppUrl(
-                order,
-                shop,
-                getPublicUrl(order)
-              );
+              const isSharing = sharingId === order.id;
 
               return (
                 <div
@@ -267,16 +269,16 @@ export default function DashboardPage() {
                       )}
                     </Link>
 
-                    <a
-                      href={whatsappHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => handleOpenWhatsApp(order)}
+                      disabled={isSharing}
                       title="Enviar no WhatsApp"
                       aria-label={`Enviar OS ${order.number} no WhatsApp`}
-                      className="btn-ink flex h-9 w-9 items-center justify-center rounded-lg"
+                      className="btn-ink flex h-9 w-9 items-center justify-center rounded-lg disabled:opacity-60"
                     >
                       <MessageCircle className="h-4 w-4" />
-                    </a>
+                    </button>
 
                     <Link
                       href={`/os/${order.id}`}

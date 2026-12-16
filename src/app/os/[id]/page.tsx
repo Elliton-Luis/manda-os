@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useMemo, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -32,13 +32,17 @@ import {
   formatOrderNumber,
   sanitizePhone,
 } from "@/lib/format";
-import { buildShareUrl, decodeSharePayload } from "@/lib/share";
+import {
+  approveSharedOrder,
+  buildShortShareUrl,
+  fetchSharedOrder,
+  SharedOrderRecord,
+} from "@/lib/share";
 
 function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const searchParams = useSearchParams();
   const justCreated = searchParams.get("criada") === "1";
-  const encodedData = searchParams.get("d");
 
   const {
     getOrderById,
@@ -46,28 +50,58 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     hydrated,
     updateOrderStatus,
     toggleOrderPaid,
+    ensureShareUrl,
   } = useOS();
 
   const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [showMessagePreview, setShowMessagePreview] = useState(false);
-
-  const sharedPayload = useMemo(
-    () => decodeSharePayload(encodedData),
-    [encodedData]
+  const [remoteRecord, setRemoteRecord] = useState<SharedOrderRecord | null>(
+    null
   );
+  const [loadingRemote, setLoadingRemote] = useState(false);
 
   const localOrder = getOrderById(id);
-  const isExternalView = Boolean(sharedPayload);
-  const order = isExternalView ? sharedPayload?.o : localOrder;
-  const shop: ShopProfile = isExternalView && sharedPayload
-    ? {
-        ...localShop,
-        ...sharedPayload.s,
-      }
-    : localShop;
 
-  if (!hydrated && !sharedPayload) {
+  // Carrega da API quando não existe localmente (acesso externo)
+  useEffect(() => {
+    if (!hydrated) return;
+
+    if (!localOrder) {
+      let active = true;
+      setLoadingRemote(true);
+      fetchSharedOrder(id)
+        .then((record) => {
+          if (active) setRemoteRecord(record);
+        })
+        .finally(() => {
+          if (active) setLoadingRemote(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
+    // Se o lojista abrir a OS localmente e o cliente já tiver aprovado via link, sincroniza
+    if (localOrder.shareCode && localOrder.status === "orcamento") {
+      void fetchSharedOrder(localOrder.shareCode).then((record) => {
+        if (record?.order.status === "aprovada") {
+          updateOrderStatus(localOrder.id, "aprovada");
+        }
+      });
+    }
+  }, [hydrated, id, localOrder, updateOrderStatus]);
+
+  const isExternalView = !localOrder && Boolean(remoteRecord);
+  const order = localOrder ?? remoteRecord?.order;
+  const shop: ShopProfile =
+    isExternalView && remoteRecord
+      ? { ...localShop, ...remoteRecord.shop }
+      : localShop;
+
+  if (!hydrated || (!localOrder && loadingRemote)) {
     return (
       <div className="min-h-screen px-4 py-16 text-center text-sm text-[#5c5758]">
         Carregando...
@@ -97,19 +131,14 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const publicUrl =
-    typeof window !== "undefined"
-      ? buildShareUrl(window.location.origin, order, shop)
-      : "";
-  const whatsappUrl = buildWhatsAppUrl(order, shop, publicUrl);
-  const whatsappMessage = buildWhatsAppMessage(order, shop, publicUrl);
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const previewShortUrl = buildShortShareUrl(
+    origin,
+    order.shareCode || order.id
+  );
+  const whatsappMessage = buildWhatsAppMessage(order, shop, previewShortUrl);
 
   const shopPhoneDigits = sanitizePhone(shop.phone || "");
-  const clientApproveUrl = shopPhoneDigits
-    ? `https://wa.me/${shopPhoneDigits}?text=${encodeURIComponent(
-        `Olá! Aprovei o orçamento da OS ${formatOrderNumber(order.number)} (${order.itemTitle}).`
-      )}`
-    : "";
   const clientContactUrl = shopPhoneDigits
     ? `https://wa.me/${shopPhoneDigits}?text=${encodeURIComponent(
         `Olá! Gostaria de falar sobre a OS ${formatOrderNumber(order.number)}.`
@@ -121,14 +150,47 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const statusMeta = ORDER_STATUS_META[order.status];
 
   async function handleCopyLink() {
-    if (!publicUrl) return;
+    if (!order) return;
+    setSharing(true);
     try {
-      await navigator.clipboard.writeText(publicUrl);
+      const shortUrl = await ensureShareUrl(order);
+      await navigator.clipboard.writeText(shortUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // ignore
+    } finally {
+      setSharing(false);
     }
+  }
+
+  async function handleSendWhatsApp() {
+    if (!order) return;
+    setSharing(true);
+    try {
+      const shortUrl = await ensureShareUrl(order);
+      const href = buildWhatsAppUrl(order, shop, shortUrl);
+      window.open(href, "_blank", "noopener,noreferrer");
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  async function handleApprove() {
+    if (!order) return;
+    if (isExternalView) {
+      setApproving(true);
+      try {
+        const updated = await approveSharedOrder(order.shareCode || id);
+        if (updated) {
+          setRemoteRecord(updated);
+        }
+      } finally {
+        setApproving(false);
+      }
+      return;
+    }
+    updateOrderStatus(order.id, "aprovada");
   }
 
   return (
@@ -188,15 +250,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                 </a>
               )
             ) : (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+              <button
+                type="button"
+                onClick={handleSendWhatsApp}
+                disabled={sharing}
+                className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold disabled:opacity-60"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span>WhatsApp</span>
-              </a>
+              </button>
             )}
           </div>
         </div>
@@ -234,7 +296,8 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium"
+                disabled={sharing}
+                className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium disabled:opacity-60"
               >
                 {copied ? (
                   <>
@@ -281,15 +344,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             <p className="text-xs font-medium text-[#1b191a]">
               OS {formatOrderNumber(order.number)} pronta para envio.
             </p>
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+            <button
+              type="button"
+              onClick={handleSendWhatsApp}
+              disabled={sharing}
+              className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-60"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               Enviar agora
-            </a>
+            </button>
           </div>
         )}
 
@@ -370,28 +433,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   <p className="text-xs text-[#454142]">
                     Aguardando aprovação do cliente
                   </p>
-                  {isExternalView ? (
-                    clientApproveUrl && (
-                      <a
-                        href={clientApproveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
-                      >
-                        <ThumbsUp className="h-3.5 w-3.5" />
-                        Aprovar no WhatsApp
-                      </a>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => updateOrderStatus(order.id, "aprovada")}
-                      className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
-                    >
-                      <ThumbsUp className="h-3.5 w-3.5" />
-                      Aprovar
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleApprove}
+                    disabled={approving}
+                    className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-60"
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    {approving ? "Aprovando..." : "Aprovar orçamento"}
+                  </button>
                 </div>
               )}
             </section>
