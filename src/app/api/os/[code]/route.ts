@@ -22,7 +22,7 @@ export async function GET(
     }
 
     const { code } = await context.params;
-    if (!code || !/^[a-z0-9_-]{6,16}$/i.test(code)) {
+    if (!code || !/^[a-z0-9_-]{8,16}$/i.test(code)) {
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 
@@ -59,7 +59,7 @@ export async function PATCH(
     }
 
     const { code } = await context.params;
-    if (!code || !/^[a-z0-9_-]{6,16}$/i.test(code)) {
+    if (!code || !/^[a-z0-9_-]{8,16}$/i.test(code)) {
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 

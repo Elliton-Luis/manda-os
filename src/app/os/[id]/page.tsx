@@ -137,10 +137,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   }
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const previewShortUrl = buildShortShareUrl(
-    origin,
-    order.shareCode || order.id
-  );
+  const previewShortUrl = order.shareCode
+    ? buildShortShareUrl(origin, order.shareCode)
+    : undefined;
   const whatsappMessage = buildWhatsAppMessage(order, shop, previewShortUrl);
 
   const shopPhoneDigits = sanitizePhone(shop.phone || "");
@@ -159,6 +158,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     setSharing(true);
     try {
       const shortUrl = await ensureShareUrl(order);
+      if (!shortUrl) return;
       await navigator.clipboard.writeText(shortUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -174,7 +174,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     setSharing(true);
     try {
       const shortUrl = await ensureShareUrl(order);
-      const href = buildWhatsAppUrl(order, shop, shortUrl);
+      const href = buildWhatsAppUrl(order, shop, shortUrl || undefined);
       window.open(href, "_blank", "noopener,noreferrer");
     } finally {
       setSharing(false);

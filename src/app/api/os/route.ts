@@ -34,7 +34,7 @@ function clampNum(val: unknown, min: number, max: number): number {
 }
 
 function isValidCode(code?: string): code is string {
-  return Boolean(code && /^[a-z0-9_-]{6,16}$/i.test(code));
+  return Boolean(code && /^[a-z0-9_-]{8,16}$/i.test(code));
 }
 
 function sanitizeItems(raw: unknown): OrderItem[] {
@@ -116,12 +116,12 @@ export async function POST(request: Request) {
         ownerTokenHash = existing.ownerTokenHash;
       } else {
         // Novo registro com código novo seguro gerado no servidor
-        code = generateSecureCode(8);
+        code = generateSecureCode(10);
         ownerTokenToReturn = generateOwnerToken();
         ownerTokenHash = hashToken(ownerTokenToReturn);
       }
     } else {
-      code = generateSecureCode(8);
+      code = generateSecureCode(10);
       ownerTokenToReturn = generateOwnerToken();
       ownerTokenHash = hashToken(ownerTokenToReturn);
     }

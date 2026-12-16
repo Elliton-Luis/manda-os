@@ -21,7 +21,7 @@ const memoryRateLimit = new Map<string, { count: number; expiresAt: number }>();
 
 const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 
-export function generateSecureCode(length = 8): string {
+export function generateSecureCode(length = 10): string {
   const bytes = crypto.randomBytes(length);
   let code = "";
   for (let i = 0; i < length; i++) {

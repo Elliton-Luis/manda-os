@@ -115,12 +115,19 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
+  function generateInternalId(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return `os-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
   function createOrder(input: NewOrderInput): ServiceOrder {
     const nowIso = new Date().toISOString();
     const num = nextNumber;
     const newOrder: ServiceOrder = {
       ...input,
-      id: `os-${num}`,
+      id: generateInternalId(),
       number: num,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -208,7 +215,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
       return buildShortShareUrl(origin, res.code);
     }
 
-    return buildShortShareUrl(origin, order.shareCode || order.id);
+    return order.shareCode ? buildShortShareUrl(origin, order.shareCode) : "";
   }
 
   function updateShop(profile: ShopProfile) {

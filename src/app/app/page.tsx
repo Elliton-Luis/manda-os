@@ -188,7 +188,7 @@ export default function DashboardPage() {
     setSharingId(order.id);
     try {
       const shortUrl = await ensureShareUrl(order);
-      const href = buildWhatsAppUrl(order, shop, shortUrl);
+      const href = buildWhatsAppUrl(order, shop, shortUrl || undefined);
       window.open(href, "_blank", "noopener,noreferrer");
     } finally {
       setSharingId(null);
