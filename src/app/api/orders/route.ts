@@ -100,9 +100,31 @@ export async function POST(request: Request) {
 
     const db = await ensureSchema();
     const shopRowRes = await db.execute({
-      sql: "SELECT next_order_number FROM shops WHERE id = ? LIMIT 1",
+      sql: "SELECT next_order_number, plan_status, paid_until FROM shops WHERE id = ? LIMIT 1",
       args: [auth.shop.id],
     });
+
+    if (
+      auth.user.email !== "demo@mandaos.com.br" &&
+      shopRowRes.rows.length > 0
+    ) {
+      const planStatus = String(shopRowRes.rows[0].plan_status || "trial");
+      const paidUntil = shopRowRes.rows[0].paid_until
+        ? String(shopRowRes.rows[0].paid_until)
+        : null;
+      const isExpired =
+        paidUntil !== null && new Date(paidUntil).getTime() < Date.now();
+
+      if (planStatus === "paused" || isExpired) {
+        return NextResponse.json(
+          {
+            error:
+              "Plano pausado ou vencido. Renove via PIX para criar novas ordens.",
+          },
+          { status: 402 }
+        );
+      }
+    }
 
     const nextNum =
       shopRowRes.rows.length > 0

@@ -65,6 +65,8 @@ export async function ensureSchema(): Promise<Client> {
           terms TEXT NOT NULL DEFAULT '',
           technicians_json TEXT NOT NULL DEFAULT '[]',
           logo_url TEXT,
+          plan_status TEXT NOT NULL DEFAULT 'trial',
+          paid_until TEXT,
           next_order_number INTEGER NOT NULL DEFAULT 1001,
           updated_at TEXT NOT NULL,
           FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -110,6 +112,18 @@ export async function ensureSchema(): Promise<Client> {
         await db.execute(
           "ALTER TABLE service_orders ADD COLUMN photos_json TEXT NOT NULL DEFAULT '[]'"
         );
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute(
+          "ALTER TABLE shops ADD COLUMN plan_status TEXT NOT NULL DEFAULT 'trial'"
+        );
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute("ALTER TABLE shops ADD COLUMN paid_until TEXT");
       } catch {
         // coluna já existe
       }

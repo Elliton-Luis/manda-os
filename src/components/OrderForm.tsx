@@ -90,6 +90,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [photos, setPhotos] = useState<string[]>(existingOrder?.photos ?? []);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoStatus, setPhotoStatus] = useState("");
+  const [submitError, setSubmitError] = useState("");
 
   const total = calculateTotal({ items, discount });
 
@@ -144,6 +145,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setSubmitError("");
     setSaving(true);
 
     try {
@@ -181,6 +183,10 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         const created = await createOrder(payload);
         router.push(`/os/${created.id}?criada=1`);
       }
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Não foi possível salvar a OS."
+      );
     } finally {
       setSaving(false);
     }
@@ -617,6 +623,12 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           </div>
         )}
       </section>
+
+      {submitError && (
+        <p className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]">
+          {submitError}
+        </p>
+      )}
 
       <div className="flex items-center justify-end gap-2.5 pt-2 pb-10">
         <Link

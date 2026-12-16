@@ -73,12 +73,15 @@ export async function POST(request: Request) {
       args: [userId, email, passwordHash, nowIso],
     });
 
+    const trialEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
     await db.execute({
       sql: `
         INSERT INTO shops (
           id, user_id, name, tagline, phone, address, document,
-          default_warranty_days, terms, technicians_json, next_order_number, updated_at
-        ) VALUES (?, ?, ?, '', '', '', '', 90, ?, ?, 1001, ?)
+          default_warranty_days, terms, technicians_json, plan_status,
+          paid_until, next_order_number, updated_at
+        ) VALUES (?, ?, ?, '', '', '', '', 90, ?, ?, 'trial', ?, 1001, ?)
       `,
       args: [
         shopId,
@@ -86,6 +89,7 @@ export async function POST(request: Request) {
         shopName,
         "Garantia válida para o serviço executado e peças substituídas.",
         JSON.stringify(initialTechs),
+        trialEnd,
         nowIso,
       ],
     });
