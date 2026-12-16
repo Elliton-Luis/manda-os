@@ -143,7 +143,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       <div className="flex items-center justify-between">
         <Link
           href={existingOrder ? `/os/${existingOrder.id}` : "/"}
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Voltar
@@ -153,7 +153,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           <button
             type="button"
             onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819]"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819]"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Excluir
@@ -168,7 +168,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       </h1>
 
       {/* Essencial: Cliente + Serviço + Valor */}
-      <section className="glass-card space-y-5 rounded-3xl p-5 sm:p-6">
+      <section className="glass-card space-y-5 rounded-xl p-5 sm:p-6">
         <div className="grid gap-3.5 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-medium text-[#625658]">
@@ -180,7 +180,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Nome do cliente"
-              className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+              className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
             />
           </div>
           <div>
@@ -192,7 +192,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
               placeholder="(11) 99999-9999"
-              className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+              className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
             />
           </div>
         </div>
@@ -208,7 +208,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               value={itemTitle}
               onChange={(e) => setItemTitle(e.target.value)}
               placeholder="Ex: iPhone 13, Notebook Dell, Ar-condicionado..."
-              className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+              className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
             />
           </div>
 
@@ -222,7 +222,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               value={reportedIssue}
               onChange={(e) => setReportedIssue(e.target.value)}
               placeholder="O que precisa ser feito?"
-              className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+              className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
             />
           </div>
         </div>
@@ -233,7 +233,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             <button
               type="button"
               onClick={() => setItems((prev) => [...prev, createEmptyItem()])}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
             >
               <Plus className="h-3.5 w-3.5" />
               Adicionar item
@@ -253,7 +253,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                     updateItem(item.id, { description: e.target.value })
                   }
                   placeholder="Serviço ou peça"
-                  className="glass-input col-span-7 rounded-2xl px-3.5 py-2.5 text-sm sm:col-span-7"
+                  className="glass-input col-span-7 rounded-lg px-3.5 py-2.5 text-sm sm:col-span-7"
                 />
                 <input
                   type="number"
@@ -266,14 +266,14 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                     })
                   }
                   placeholder="R$ 0,00"
-                  className="glass-input col-span-4 rounded-2xl px-3.5 py-2.5 text-right text-sm sm:col-span-4"
+                  className="glass-input col-span-4 rounded-lg px-3.5 py-2.5 text-right text-sm sm:col-span-4"
                 />
                 <div className="col-span-1 flex justify-end">
                   <button
                     type="button"
                     onClick={() => removeItem(item.id)}
                     disabled={items.length <= 1}
-                    className="rounded-full p-2 text-[#8c7f81] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819] disabled:opacity-25"
+                    className="rounded-lg p-2 text-[#8c7f81] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819] disabled:opacity-25"
                     aria-label="Remover item"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -293,7 +293,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       </section>
 
       {/* Mais opções (escondidas por padrão) */}
-      <section className="glass-panel rounded-3xl">
+      <section className="glass-panel rounded-xl">
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
@@ -319,7 +319,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                   value={itemDetails}
                   onChange={(e) => setItemDetails(e.target.value)}
                   placeholder="Cor, série, placa, acessórios..."
-                  className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                  className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                 />
               </div>
 
@@ -330,7 +330,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as OrderStatus)}
-                  className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                  className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                 >
                   {(Object.keys(ORDER_STATUS_META) as OrderStatus[]).map(
                     (st) => (
@@ -352,7 +352,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                 value={technicalNotes}
                 onChange={(e) => setTechnicalNotes(e.target.value)}
                 placeholder="Resumo do que será ou foi executado"
-                className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
               />
             </div>
 
@@ -365,7 +365,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                   type="date"
                   value={estimatedDelivery}
                   onChange={(e) => setEstimatedDelivery(e.target.value)}
-                  className="glass-input mt-1.5 w-full rounded-2xl px-3.5 py-2.5 text-sm"
+                  className="glass-input mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -377,7 +377,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                   min={0}
                   value={warrantyDays}
                   onChange={(e) => setWarrantyDays(Number(e.target.value) || 0)}
-                  className="glass-input mt-1.5 w-full rounded-2xl px-3.5 py-2.5 text-sm"
+                  className="glass-input mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -391,7 +391,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                   value={discount || ""}
                   onChange={(e) => setDiscount(Number(e.target.value) || 0)}
                   placeholder="0,00"
-                  className="glass-input mt-1.5 w-full rounded-2xl px-3.5 py-2.5 text-sm"
+                  className="glass-input mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-sm"
                 />
               </div>
             </div>
@@ -411,7 +411,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="glass-input rounded-full px-3.5 py-1.5 text-xs"
+                  className="glass-input rounded-lg px-3.5 py-1.5 text-xs"
                 >
                   <option value="PIX">PIX</option>
                   <option value="Cartão de Crédito">Cartão de Crédito</option>
@@ -427,13 +427,13 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       <div className="flex items-center justify-end gap-2.5 pt-2 pb-10">
         <Link
           href={existingOrder ? `/os/${existingOrder.id}` : "/"}
-          className="btn-glass rounded-full px-5 py-2.5 text-sm font-medium"
+          className="btn-glass rounded-lg px-5 py-2.5 text-sm font-medium"
         >
           Cancelar
         </Link>
         <button
           type="submit"
-          className="btn-ink rounded-full px-6 py-2.5 text-sm font-semibold"
+          className="btn-ink rounded-lg px-6 py-2.5 text-sm font-semibold"
         >
           {existingOrder ? "Salvar" : "Criar OS"}
         </button>

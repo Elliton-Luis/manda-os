@@ -13,7 +13,7 @@ function EditarOSContent({ params }: { params: Promise<{ id: string }> }) {
 
   if (!hydrated) {
     return (
-      <div className="glass-card rounded-3xl p-8 text-center text-sm text-[#625658]">
+      <div className="glass-card rounded-xl p-8 text-center text-sm text-[#625658]">
         Carregando...
       </div>
     );
@@ -21,13 +21,13 @@ function EditarOSContent({ params }: { params: Promise<{ id: string }> }) {
 
   if (!order) {
     return (
-      <div className="glass-card rounded-3xl p-8 text-center">
+      <div className="glass-card rounded-xl p-8 text-center">
         <p className="text-sm font-semibold text-[#1e1819]">
           Ordem de serviço não encontrada
         </p>
         <Link
           href="/"
-          className="btn-ink mt-4 inline-block rounded-full px-4 py-2 text-xs font-semibold"
+          className="btn-ink mt-4 inline-block rounded-lg px-4 py-2 text-xs font-semibold"
         >
           Voltar
         </Link>
@@ -49,7 +49,7 @@ export default function EditarOSPage({
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-6 sm:px-6">
         <Suspense
           fallback={
-            <div className="glass-card rounded-3xl p-8 text-center text-sm text-[#625658]">
+            <div className="glass-card rounded-xl p-8 text-center text-sm text-[#625658]">
               Carregando...
             </div>
           }

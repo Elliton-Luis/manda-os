@@ -97,7 +97,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => setShowSummary((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
           >
             <span>Resumo</span>
             <ChevronDown
@@ -110,7 +110,7 @@ export default function DashboardPage() {
 
         {/* Resumo expansível (escondido por padrão) */}
         {showSummary && (
-          <section className="glass-card mt-4 grid grid-cols-3 gap-3 rounded-3xl p-4">
+          <section className="glass-card mt-4 grid grid-cols-3 gap-3 rounded-xl p-4">
             <div>
               <p className="text-[11px] font-medium text-[#8c7f81]">
                 Orçamentos
@@ -143,11 +143,11 @@ export default function DashboardPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar cliente, nº ou item..."
-              className="glass-input w-full rounded-full py-2.5 pl-10 pr-4 text-sm"
+              className="glass-input w-full rounded-lg py-2.5 pl-10 pr-4 text-sm"
             />
           </div>
 
-          <div className="glass-panel inline-flex self-start rounded-full p-1">
+          <div className="glass-panel inline-flex self-start rounded-lg p-1">
             {(
               [
                 { id: "abertas", label: "Abertas" },
@@ -161,7 +161,7 @@ export default function DashboardPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
                     active
                       ? "bg-[#231b1d] text-[#f4f7fc] shadow-xs"
                       : "text-[#625658] hover:text-[#1e1819]"
@@ -177,7 +177,7 @@ export default function DashboardPage() {
         {/* Lista limpa de OS */}
         <section className="mt-5 space-y-2.5">
           {filteredOrders.length === 0 ? (
-            <div className="glass-card rounded-3xl p-10 text-center">
+            <div className="glass-card rounded-xl p-10 text-center">
               <p className="text-sm font-medium text-[#1e1819]">
                 Nenhuma ordem por aqui
               </p>
@@ -186,7 +186,7 @@ export default function DashboardPage() {
               </p>
               <Link
                 href="/nova"
-                className="btn-ink mt-5 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                className="btn-ink mt-5 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
               >
                 <Plus className="h-4 w-4" />
                 Nova OS
@@ -205,7 +205,7 @@ export default function DashboardPage() {
               return (
                 <div
                   key={order.id}
-                  className="glass-card group flex items-center justify-between gap-3 rounded-3xl p-4 transition hover:bg-[#f8fbff]/95 sm:px-5"
+                  className="glass-card group flex items-center justify-between gap-3 rounded-xl p-4 transition hover:bg-[#f8fbff]/95 sm:px-5"
                 >
                   <Link
                     href={`/os/${order.id}`}
@@ -216,7 +216,7 @@ export default function DashboardPage() {
                         {formatOrderNumber(order.number)}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`}
@@ -252,7 +252,7 @@ export default function DashboardPage() {
                       rel="noopener noreferrer"
                       title="Enviar no WhatsApp"
                       aria-label={`Enviar OS ${order.number} no WhatsApp`}
-                      className="btn-ink flex h-9 w-9 items-center justify-center rounded-full"
+                      className="btn-ink flex h-9 w-9 items-center justify-center rounded-lg"
                     >
                       <MessageCircle className="h-4 w-4" />
                     </a>
@@ -260,7 +260,7 @@ export default function DashboardPage() {
                     <Link
                       href={`/os/${order.id}`}
                       aria-label={`Abrir OS ${order.number}`}
-                      className="hidden h-8 w-8 items-center justify-center rounded-full text-[#8c7f81] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819] sm:flex"
+                      className="hidden h-8 w-8 items-center justify-center rounded-lg text-[#8c7f81] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819] sm:flex"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </Link>

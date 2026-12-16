@@ -52,13 +52,13 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   if (!order) {
     return (
       <div className="min-h-screen px-4 py-16">
-        <div className="glass-card mx-auto max-w-sm rounded-3xl p-8 text-center">
+        <div className="glass-card mx-auto max-w-sm rounded-xl p-8 text-center">
           <p className="text-base font-semibold text-[#1e1819]">
             Ordem não encontrada
           </p>
           <Link
             href="/"
-            className="btn-ink mt-5 inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold"
+            className="btn-ink mt-5 inline-flex items-center gap-1.5 rounded-lg px-5 py-2 text-xs font-semibold"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Voltar
@@ -94,10 +94,10 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     <div className="min-h-screen pb-16">
       {/* Barra flutuante minimalista (não imprime) */}
       <div className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
-        <div className="glass-panel mx-auto flex max-w-2xl items-center justify-between gap-2 rounded-full px-3.5 py-2">
+        <div className="glass-panel mx-auto flex max-w-2xl items-center justify-between gap-2 rounded-xl px-3.5 py-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Ordens</span>
@@ -107,7 +107,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             <button
               type="button"
               onClick={() => setShowActions((v) => !v)}
-              className={`btn-glass flex h-9 w-9 items-center justify-center rounded-full ${
+              className={`btn-glass flex h-9 w-9 items-center justify-center rounded-lg ${
                 showActions ? "bg-[#1e1819]/[0.08]" : ""
               }`}
               title="Mais ações"
@@ -119,7 +119,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             <button
               type="button"
               onClick={() => window.print()}
-              className="btn-glass inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium"
+              className="btn-glass inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium"
               title="Imprimir ou salvar PDF"
             >
               <Printer className="h-3.5 w-3.5" />
@@ -130,7 +130,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+              className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>WhatsApp</span>
@@ -140,7 +140,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
         {/* Painel secundário escondido por padrão */}
         {showActions && (
-          <div className="glass-card mx-auto mt-2.5 max-w-2xl rounded-3xl p-4">
+          <div className="glass-card mx-auto mt-2.5 max-w-2xl rounded-xl p-4">
             <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Alterar status"
@@ -148,7 +148,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                 onChange={(e) =>
                   updateOrderStatus(order.id, e.target.value as OrderStatus)
                 }
-                className="glass-input rounded-full px-3.5 py-1.5 text-xs font-medium"
+                className="glass-input rounded-lg px-3.5 py-1.5 text-xs font-medium"
               >
                 {(Object.keys(ORDER_STATUS_META) as OrderStatus[]).map((st) => (
                   <option key={st} value={st}>
@@ -160,7 +160,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               <button
                 type="button"
                 onClick={() => toggleOrderPaid(order.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                   order.paid ? "btn-ink" : "btn-glass"
                 }`}
               >
@@ -171,7 +171,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="btn-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
+                className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium"
               >
                 {copied ? (
                   <>
@@ -188,7 +188,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
               <Link
                 href={`/editar/${order.id}`}
-                className="btn-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
+                className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 Editar
@@ -197,14 +197,14 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               <button
                 type="button"
                 onClick={() => setShowMessagePreview((v) => !v)}
-                className="rounded-full px-3 py-1.5 text-xs font-medium text-[#625658] hover:text-[#1e1819]"
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] hover:text-[#1e1819]"
               >
                 {showMessagePreview ? "Ocultar texto" : "Ver texto WhatsApp"}
               </button>
             </div>
 
             {showMessagePreview && (
-              <pre className="mt-3 whitespace-pre-wrap rounded-2xl bg-[#1e1819]/[0.04] p-3.5 font-sans text-xs text-[#4a3f41]">
+              <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-[#1e1819]/[0.04] p-3.5 font-sans text-xs text-[#4a3f41]">
                 {whatsappMessage}
               </pre>
             )}
@@ -214,7 +214,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
       <main className="mx-auto max-w-2xl px-4 pt-6 sm:px-6">
         {justCreated && (
-          <div className="no-print glass-panel mb-4 flex items-center justify-between gap-3 rounded-3xl px-5 py-3.5">
+          <div className="no-print glass-panel mb-4 flex items-center justify-between gap-3 rounded-xl px-5 py-3.5">
             <p className="text-xs font-medium text-[#1e1819]">
               OS {formatOrderNumber(order.number)} pronta para envio.
             </p>
@@ -222,7 +222,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
+              className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               Enviar agora
@@ -231,7 +231,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
         )}
 
         {/* Comprovante Apple Glass */}
-        <article className="glass-card print-card overflow-hidden rounded-[28px]">
+        <article className="glass-card print-card overflow-hidden rounded-xl">
           {/* Cabeçalho Off-Black levemente avermelhado */}
           <header className="bg-[#231b1d] px-6 py-6 text-[#f4f7fc] sm:px-8">
             <div className="flex items-start justify-between gap-4">
@@ -263,7 +263,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${statusMeta.badgeClass}`}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${statusMeta.badgeClass}`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
@@ -272,7 +272,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </span>
 
                   {order.paid && (
-                    <span className="rounded-full bg-[#1e1819]/[0.06] px-2.5 py-1 text-xs font-medium text-[#4a3f41]">
+                    <span className="rounded-md bg-[#1e1819]/[0.06] px-2.5 py-1 text-xs font-medium text-[#4a3f41]">
                       Pago
                       {order.paymentMethod ? ` · ${order.paymentMethod}` : ""}
                     </span>
@@ -303,14 +303,14 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               )}
 
               {order.status === "orcamento" && (
-                <div className="no-print mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[#1e1819]/[0.04] px-4 py-3">
+                <div className="no-print mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#1e1819]/[0.04] px-4 py-3">
                   <p className="text-xs text-[#4a3f41]">
                     Aguardando aprovação do cliente
                   </p>
                   <button
                     type="button"
                     onClick={() => updateOrderStatus(order.id, "aprovada")}
-                    className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
+                    className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
                   >
                     <ThumbsUp className="h-3.5 w-3.5" />
                     Aprovar

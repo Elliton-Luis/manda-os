@@ -38,7 +38,7 @@ export default function ConfiguracoesPage() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-6 sm:px-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Voltar
@@ -52,7 +52,7 @@ export default function ConfiguracoesPage() {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <section className="glass-card space-y-4 rounded-3xl p-5 sm:p-6">
+          <section className="glass-card space-y-4 rounded-xl p-5 sm:p-6">
             <div>
               <label className="block text-xs font-medium text-[#625658]">
                 Nome do estabelecimento *
@@ -62,7 +62,7 @@ export default function ConfiguracoesPage() {
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
               />
             </div>
 
@@ -76,7 +76,7 @@ export default function ConfiguracoesPage() {
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="(11) 99999-9999"
-                  className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                  className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                 />
               </div>
 
@@ -91,14 +91,14 @@ export default function ConfiguracoesPage() {
                     setForm({ ...form, address: e.target.value })
                   }
                   placeholder="Rua, número - Bairro"
-                  className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                  className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                 />
               </div>
             </div>
           </section>
 
           {/* Opções secundárias escondidas por padrão */}
-          <section className="glass-panel rounded-3xl">
+          <section className="glass-panel rounded-xl">
             <button
               type="button"
               onClick={() => setShowMore((v) => !v)}
@@ -125,7 +125,7 @@ export default function ConfiguracoesPage() {
                       onChange={(e) =>
                         setForm({ ...form, document: e.target.value })
                       }
-                      className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                      className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                     />
                   </div>
                   <div>
@@ -142,7 +142,7 @@ export default function ConfiguracoesPage() {
                           defaultWarrantyDays: Number(e.target.value) || 0,
                         })
                       }
-                      className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                      className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                     />
                   </div>
                 </div>
@@ -157,7 +157,7 @@ export default function ConfiguracoesPage() {
                     onChange={(e) =>
                       setForm({ ...form, terms: e.target.value })
                     }
-                    className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                    className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                   />
                 </div>
               </div>
@@ -168,7 +168,7 @@ export default function ConfiguracoesPage() {
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-[#8c7f81] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#8c7f81] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Restaurar exemplos
@@ -176,7 +176,7 @@ export default function ConfiguracoesPage() {
 
             <button
               type="submit"
-              className="btn-ink inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold"
+              className="btn-ink inline-flex items-center gap-1.5 rounded-lg px-6 py-2.5 text-sm font-semibold"
             >
               {saved ? (
                 <>
