@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "OS Fácil — Ordens de Serviço Simplificadas",
+  title: "mandaOS — Ordens de Serviço Simplificadas",
   description:
-    "Crie ordens de serviço em segundos e envie o comprovante para seu cliente no WhatsApp.",
+    "Crie ordens de serviço em segundos e mande o comprovante direto no WhatsApp do seu cliente.",
 };
 
 export default function RootLayout({
