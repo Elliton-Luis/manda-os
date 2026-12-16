@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -23,6 +23,25 @@ interface PendingStatusResponse {
 export default function AguardandoPage() {
   const [data, setData] = useState<PendingStatusResponse | null>(null);
   const [checking, setChecking] = useState(false);
+  const claimingRef = useRef(false);
+
+  const claimSessionAndEnter = useCallback(async () => {
+    if (claimingRef.current) return;
+    claimingRef.current = true;
+    try {
+      const res = await fetch("/api/auth/pending-status", {
+        method: "POST",
+        cache: "no-store",
+      });
+      if (res.ok) {
+        window.location.assign("/app");
+      } else {
+        window.location.assign("/entrar");
+      }
+    } catch {
+      claimingRef.current = false;
+    }
+  }, []);
 
   const checkStatus = useCallback(async (manual = false) => {
     if (manual) setChecking(true);
@@ -37,14 +56,14 @@ export default function AguardandoPage() {
           window.location.replace("/entrar");
         } else if (json.status === "approved") {
           window.setTimeout(() => {
-            window.location.assign("/app");
-          }, 900);
+            void claimSessionAndEnter();
+          }, 700);
         }
       }
     } finally {
       if (manual) setChecking(false);
     }
-  }, []);
+  }, [claimSessionAndEnter]);
 
   useEffect(() => {
     void checkStatus(false);
@@ -100,13 +119,14 @@ export default function AguardandoPage() {
                 . Redirecionando automaticamente para o seu painel...
               </p>
 
-              <Link
-                href="/app"
+              <button
+                type="button"
+                onClick={() => void claimSessionAndEnter()}
                 className="btn-ink mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold"
               >
                 <span>Abrir meu painel agora</span>
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </button>
             </div>
           ) : data.status === "rejected" ? (
             <div className="p-7 text-center">

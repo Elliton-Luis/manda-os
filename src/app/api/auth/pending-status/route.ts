@@ -1,18 +1,33 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import {
   clearPendingApprovalToken,
   createSession,
   getPendingApprovalPayload,
+  PENDING_COOKIE_NAME,
 } from "@/lib/auth";
 import { ensureSchema, isTursoConfigured } from "@/lib/db";
-import { getClientIp } from "@/lib/kv";
+import { checkRateLimit, getClientIp, hashToken } from "@/lib/kv";
+import { isSameOriginRequest } from "@/lib/security";
 
+/**
+ * GET somente leitura: verifica o status da conta em análise sem efeitos colaterais.
+ */
 export async function GET(request: Request) {
   await connection();
 
   if (!isTursoConfigured()) {
     return NextResponse.json({ status: "none" });
+  }
+
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`pending-status:${ip}`, 60, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas verificações. Aguarde um momento." },
+      { status: 429 }
+    );
   }
 
   const pending = await getPendingApprovalPayload();
@@ -45,14 +60,8 @@ export async function GET(request: Request) {
     const shopName = row.shop_name ? String(row.shop_name) : "";
 
     if (approvalStatus === "approved") {
-      // Conta aprovada: já cria Access + Refresh Token (e desativa o token de espera) para entrar direto no /app
-      await createSession(pending.userId, {
-        ip: getClientIp(request),
-        userAgent: request.headers.get("user-agent") || undefined,
-      });
       return NextResponse.json({
         status: "approved",
-        autoLoggedIn: true,
         email,
         shopName,
       });
@@ -76,5 +85,84 @@ export async function GET(request: Request) {
     });
   } catch {
     return NextResponse.json({ status: "none" });
+  }
+}
+
+/**
+ * POST de uso único: converte o token de espera (mandaos_pending) em sessão real
+ * (Access 15m + Refresh 90d) assim que a conta é aprovada pelo admin.
+ */
+export async function POST(request: Request) {
+  await connection();
+
+  if (!isTursoConfigured()) {
+    return NextResponse.json(
+      { error: "Banco não configurado." },
+      { status: 503 }
+    );
+  }
+
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem inválida." }, { status: 403 });
+  }
+
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`pending-claim:${ip}`, 10, 900);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas tentativas. Aguarde alguns minutos." },
+      { status: 429 }
+    );
+  }
+
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(PENDING_COOKIE_NAME)?.value;
+  const pending = await getPendingApprovalPayload();
+  if (!rawToken || !pending) {
+    return NextResponse.json(
+      { error: "Token de espera inválido ou expirado." },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: "SELECT COALESCE(approval_status, 'approved') AS approval_status FROM users WHERE id = ? LIMIT 1",
+      args: [pending.userId],
+    });
+
+    if (
+      res.rows.length === 0 ||
+      String(res.rows[0].approval_status) !== "approved"
+    ) {
+      return NextResponse.json(
+        { error: "Conta ainda não aprovada." },
+        { status: 403 }
+      );
+    }
+
+    // Consumo atômico de uso único (impede replay do token de espera por 48h)
+    const tokenKey = `pending-used:${hashToken(rawToken).slice(0, 24)}`;
+    const firstUse = await checkRateLimit(tokenKey, 1, 48 * 60 * 60);
+    if (!firstUse) {
+      await clearPendingApprovalToken();
+      return NextResponse.json(
+        { error: "Este acesso já foi utilizado. Faça login normalmente." },
+        { status: 401 }
+      );
+    }
+
+    await createSession(pending.userId, {
+      ip,
+      userAgent: request.headers.get("user-agent") || undefined,
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Erro ao liberar sessão." },
+      { status: 500 }
+    );
   }
 }
