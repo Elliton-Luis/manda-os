@@ -24,6 +24,11 @@ export function Navbar() {
           <span className="hidden truncate text-xs font-medium text-[#5c5758] sm:inline">
             {shop.name}
           </span>
+          {user?.email === "demo@mandaos.com.br" && (
+            <span className="rounded-md bg-[#f6eedc]/90 px-2 py-0.5 text-[10px] font-semibold text-[#755823] ring-1 ring-[#d8be86]/45">
+              Demo
+            </span>
+          )}
         </Link>
 
         <div className="flex items-center gap-2">

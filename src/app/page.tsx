@@ -6,6 +6,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { DemoLoginButton } from "@/components/DemoLoginButton";
 
 const BENEFITS = [
   {
@@ -46,18 +47,16 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2">
             <Link
-              href="/app"
+              href="/entrar"
               className="btn-glass rounded-lg px-3.5 py-2 text-xs font-medium sm:text-sm"
             >
-              Abrir painel
+              Entrar
             </Link>
-            <Link
-              href="/nova"
-              className="btn-ink inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm"
-            >
-              <span>Testar grátis</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <DemoLoginButton
+              label="Testar demo"
+              variant="ink"
+              className="px-4 py-2 text-xs sm:text-sm"
+            />
           </div>
         </div>
       </header>
@@ -79,18 +78,17 @@ export default function LandingPage() {
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+            <DemoLoginButton
+              label="Testar conta demo"
+              variant="ink"
+              className="px-6 py-3 text-sm"
+            />
             <Link
-              href="/app"
-              className="btn-ink inline-flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-semibold"
-            >
-              <span>Começar agora</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/nova"
+              href="/entrar"
               className="btn-glass inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-medium"
             >
-              Criar primeira OS
+              Criar minha conta
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </section>

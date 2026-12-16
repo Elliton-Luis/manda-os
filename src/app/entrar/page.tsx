@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { DemoLoginButton } from "@/components/DemoLoginButton";
 import { useOS } from "@/context/OSContext";
 
 export default function EntrarPage() {
@@ -188,6 +189,15 @@ export default function EntrarPage() {
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
+
+          <div className="mt-4 border-t border-[#1b191a]/[0.07] pt-4">
+            <DemoLoginButton
+              label="Testar conta demo (1 clique)"
+              variant="glass"
+              showSparkle
+              className="w-full py-2.5 text-xs font-medium"
+            />
+          </div>
         </div>
 
         <p className="text-center text-xs text-[#858081]">
