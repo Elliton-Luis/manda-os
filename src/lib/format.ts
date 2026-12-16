@@ -72,28 +72,19 @@ export function buildWhatsAppMessage(
   shop: ShopProfile,
   publicUrl?: string
 ): string {
+  const firstName = order.customerName.trim().split(/\s+/)[0] || order.customerName;
   const total = calculateTotal(order);
-  const statusLabel = ORDER_STATUS_META[order.status].label;
+  const statusLabel = ORDER_STATUS_META[order.status].shortLabel;
+  const paymentTag = order.paid ? " · Pago" : "";
 
   const lines = [
-    `Olá, *${order.customerName}*! 👋`,
-    `Segue sua Ordem de Serviço da *${shop.name}*:`,
-    "",
-    `📄 *OS ${formatOrderNumber(order.number)}*`,
-    `🔧 *Item/Serviço:* ${order.itemTitle}`,
-    `📌 *Status:* ${statusLabel}`,
-    `💰 *Valor total:* ${formatCurrency(total)}${order.paid ? " (Pago)" : ""}`,
+    `Olá, ${firstName}! Segue sua *OS ${formatOrderNumber(order.number)}* (${shop.name}):`,
+    `${order.itemTitle} · *${formatCurrency(total)}* (${statusLabel}${paymentTag})`,
   ];
 
-  if (order.estimatedDelivery) {
-    lines.push(`📅 *Previsão:* ${formatDate(order.estimatedDelivery)}`);
-  }
-
   if (publicUrl) {
-    lines.push("", `👉 Acompanhe ou veja o comprovante completo:`, publicUrl);
+    lines.push("", publicUrl);
   }
-
-  lines.push("", `Qualquer dúvida, estou por aqui!`);
 
   return lines.join("\n");
 }
