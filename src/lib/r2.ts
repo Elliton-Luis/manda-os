@@ -1,5 +1,9 @@
 import crypto from "crypto";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
 let cachedS3: S3Client | null = null;
 
@@ -62,4 +66,42 @@ export async function uploadToR2(params: {
   );
 
   return `${cfg.publicUrl}/${key}`;
+}
+
+export async function deleteFromR2ByUrl(
+  url: string | null | undefined,
+  expectedShopId: string
+): Promise<void> {
+  if (!url) return;
+  const cfg = getR2Config();
+  if (!cfg) return;
+
+  const prefix = `${cfg.publicUrl}/`;
+  if (!url.startsWith(prefix)) return;
+
+  const key = url.slice(prefix.length);
+  // Segurança multi-tenant: só apaga objetos pertencentes à própria loja
+  if (!key.startsWith(`shops/${expectedShopId}/`)) return;
+
+  if (!cachedS3) {
+    cachedS3 = new S3Client({
+      region: "auto",
+      endpoint: `https://${cfg.accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: cfg.accessKeyId,
+        secretAccessKey: cfg.secretAccessKey,
+      },
+    });
+  }
+
+  try {
+    await cachedS3.send(
+      new DeleteObjectCommand({
+        Bucket: cfg.bucket,
+        Key: key,
+      })
+    );
+  } catch {
+    // ignora falha de limpeza para não travar a operação do usuário
+  }
 }

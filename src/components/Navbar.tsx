@@ -63,11 +63,29 @@ export function Navbar() {
       <div className="glass-panel mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-xl px-4 py-2.5 sm:px-5">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link href="/app" className="group flex items-center gap-2.5 min-w-0">
-            <BrandLogo size="md" showWordmark />
-            <span className="hidden h-4 w-px bg-[#1b191a]/[0.12] sm:inline-block" />
-            <span className="hidden truncate text-xs font-medium text-[#5c5758] sm:inline">
-              {shop.name}
-            </span>
+            {shop.logoUrl ? (
+              <>
+                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-[#1b191a]/[0.1] bg-[#f6f9fe] transition-transform duration-200 group-hover:scale-105">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={shop.logoUrl}
+                    alt={shop.name}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <span className="truncate text-sm font-semibold tracking-tight text-[#1b191a] sm:text-[15px]">
+                  {shop.name}
+                </span>
+              </>
+            ) : (
+              <>
+                <BrandLogo size="md" showWordmark />
+                <span className="hidden h-4 w-px bg-[#1b191a]/[0.12] sm:inline-block" />
+                <span className="hidden truncate text-xs font-medium text-[#5c5758] sm:inline">
+                  {shop.name}
+                </span>
+              </>
+            )}
           </Link>
 
           {isDemoAccount && (

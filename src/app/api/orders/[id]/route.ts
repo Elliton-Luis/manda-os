@@ -4,6 +4,7 @@ import { getAuthenticatedContext } from "@/lib/auth";
 import { hashToken, saveSharedOrder } from "@/lib/kv";
 import { createWarrantySeal } from "@/lib/warranty";
 import { encryptPii } from "@/lib/crypto";
+import { deleteFromR2ByUrl } from "@/lib/r2";
 import { ORDER_STATUS_META, OrderItem, OrderStatus, ServiceOrder } from "@/types/os";
 
 const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
@@ -204,6 +205,14 @@ export async function PATCH(
       }).catch(() => {});
     }
 
+    // Deleta do R2 qualquer foto que foi removida/trocada nesta edição
+    const nextPhotosSet = new Set(updatedOrder.photos || []);
+    for (const oldPhoto of current.photos || []) {
+      if (!nextPhotosSet.has(oldPhoto)) {
+        void deleteFromR2ByUrl(oldPhoto, auth.shop.id);
+      }
+    }
+
     return NextResponse.json({ order: updatedOrder });
   } catch (error) {
     console.error("PATCH /api/orders/[id] error:", error);
@@ -226,10 +235,30 @@ export async function DELETE(
   try {
     const { id } = await context.params;
     const db = await ensureSchema();
+
+    const existingRes = await db.execute({
+      sql: "SELECT photos_json FROM service_orders WHERE id = ? AND shop_id = ? LIMIT 1",
+      args: [id, auth.shop.id],
+    });
+
     await db.execute({
       sql: "DELETE FROM service_orders WHERE id = ? AND shop_id = ?",
       args: [id, auth.shop.id],
     });
+
+    if (existingRes.rows.length > 0 && existingRes.rows[0].photos_json) {
+      try {
+        const oldPhotos = JSON.parse(
+          String(existingRes.rows[0].photos_json)
+        ) as string[];
+        for (const photo of oldPhotos) {
+          void deleteFromR2ByUrl(photo, auth.shop.id);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("DELETE /api/orders/[id] error:", error);

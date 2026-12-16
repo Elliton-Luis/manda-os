@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureSchema, rowToShop } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
+import { deleteFromR2ByUrl } from "@/lib/r2";
 
 function clampStr(val: unknown, max: number): string {
   if (typeof val !== "string") return "";
@@ -55,6 +56,7 @@ export async function PUT(request: Request) {
 
     const db = await ensureSchema();
     const nowIso = new Date().toISOString();
+    const previousLogoUrl = auth.shop.logoUrl;
 
     await db.execute({
       sql: `
@@ -84,6 +86,11 @@ export async function PUT(request: Request) {
       sql: "SELECT * FROM shops WHERE id = ? LIMIT 1",
       args: [auth.shop.id],
     });
+
+    // Deleta a logo antiga do R2 caso tenha sido trocada ou removida
+    if (previousLogoUrl && previousLogoUrl !== logoUrl) {
+      void deleteFromR2ByUrl(previousLogoUrl, auth.shop.id);
+    }
 
     return NextResponse.json({
       shop: rowToShop(updated.rows[0] as unknown as Record<string, unknown>),
