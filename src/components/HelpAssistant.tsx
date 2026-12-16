@@ -181,7 +181,7 @@ export function HelpAssistant() {
   }
 
   return (
-    <div className="no-print fixed bottom-5 right-5 z-40">
+    <div className="no-print fixed bottom-4 left-4 z-40 sm:bottom-5 sm:left-auto sm:right-5">
       {open ? (
         <div className="animate-assistant-enter glass-card flex h-[470px] w-[calc(100vw-2.5rem)] max-w-[360px] flex-col overflow-hidden rounded-xl shadow-2xl">
           {/* Cabeçalho do assistente */}

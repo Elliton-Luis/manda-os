@@ -774,7 +774,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         </p>
       )}
 
-      <div className="flex items-center justify-end gap-2.5 pt-2 pb-10">
+      <div className="flex items-center justify-end gap-2.5 pt-2 pb-24 sm:pb-12">
         <Link
           href={existingOrder ? `/os/${existingOrder.id}` : "/app"}
           className="btn-glass rounded-lg px-5 py-2.5 text-sm font-medium"
