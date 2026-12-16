@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Camera, ChevronDown, Plus, Trash2, UserCheck, X } from "lucide-react";
@@ -23,6 +23,7 @@ import {
   uploadCompressedImage,
 } from "@/lib/image-compress";
 import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
+import { CameraCaptureModal } from "@/components/CameraCaptureModal";
 
 interface OrderFormProps {
   existingOrder?: ServiceOrder;
@@ -103,6 +104,8 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoStatus, setPhotoStatus] = useState("");
   const [photoWarning, setPhotoWarning] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
   const [submitError, setSubmitError] = useState("");
 
   const total = calculateTotal({
@@ -147,9 +150,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
     );
   }
 
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
+  async function processPhotoFiles(files: File[]) {
     if (!files.length) return;
 
     setPhotoWarning("");
@@ -186,6 +187,12 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
     } finally {
       setUploadingPhoto(false);
     }
+  }
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    await processPhotoFiles(files);
   }
 
   function removePhoto(index: number) {
@@ -516,18 +523,24 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                 </button>
               ) : (
                 <>
-                  <label className="btn-ink inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={() => setCameraOpen(true)}
+                    className="btn-ink inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
+                  >
                     <Camera className="h-3 w-3" />
-                    <span>{uploadingPhoto ? "Enviando..." : "Tirar foto"}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      disabled={uploadingPhoto}
-                      onChange={handlePhotoUpload}
-                      className="hidden"
-                    />
-                  </label>
+                    <span>{uploadingPhoto ? "Enviando..." : "Câmera"}</span>
+                  </button>
+                  <input
+                    ref={nativeCameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={uploadingPhoto}
+                    onChange={handlePhotoUpload}
+                    className="sr-only"
+                  />
                   <label className="btn-glass cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]">
                     {uploadingPhoto ? "..." : "Galeria"}
                     <input
@@ -536,7 +549,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                       multiple
                       disabled={uploadingPhoto}
                       onChange={handlePhotoUpload}
-                      className="hidden"
+                      className="sr-only"
                     />
                   </label>
                 </>
@@ -795,6 +808,20 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         title={existingOrder ? "Salvando alterações..." : "Criando seu pedido..."}
         subtitle="Registrando os dados e atualizando o selo de garantia..."
       />
+
+      {cameraOpen && (
+        <CameraCaptureModal
+          onClose={() => setCameraOpen(false)}
+          onCapture={(file) => {
+            setCameraOpen(false);
+            void processPhotoFiles([file]);
+          }}
+          onFallbackToNative={() => {
+            setCameraOpen(false);
+            nativeCameraInputRef.current?.click();
+          }}
+        />
+      )}
     </form>
   );
 }
