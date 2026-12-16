@@ -45,16 +45,29 @@ function hashSessionToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function getAccessSigningKey(): Buffer {
+function getAuthSigningSeed(): string {
   const seed =
+    process.env.AUTH_SIGNING_SECRET ||
     process.env.WARRANTY_SIGNING_SECRET ||
     process.env.DATA_ENCRYPTION_KEY ||
     process.env.ADMIN_SECRET ||
-    "mandaos-local-dev-access-key";
+    "";
+  if (!seed) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "Segredo de assinatura ausente em produção (configure AUTH_SIGNING_SECRET ou WARRANTY_SIGNING_SECRET)."
+      );
+    }
+    return "mandaos-local-dev-auth-key";
+  }
+  return seed;
+}
+
+function getAccessSigningKey(): Buffer {
   return Buffer.from(
     crypto.hkdfSync(
       "sha256",
-      Buffer.from(seed, "utf8"),
+      Buffer.from(getAuthSigningSeed(), "utf8"),
       Buffer.alloc(0),
       Buffer.from("mandaos:access-token:v1", "utf8"),
       32
@@ -93,15 +106,10 @@ function verifyAccessToken(
 }
 
 function getPendingSigningKey(): Buffer {
-  const seed =
-    process.env.WARRANTY_SIGNING_SECRET ||
-    process.env.DATA_ENCRYPTION_KEY ||
-    process.env.ADMIN_SECRET ||
-    "mandaos-local-dev-pending-key";
   return Buffer.from(
     crypto.hkdfSync(
       "sha256",
-      Buffer.from(seed, "utf8"),
+      Buffer.from(getAuthSigningSeed(), "utf8"),
       Buffer.alloc(0),
       Buffer.from("mandaos:pending-user:v1", "utf8"),
       32
@@ -387,33 +395,9 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
     const nextAccessExpMs = Date.now() + ACCESS_TTL_SECONDS * 1000;
     const nextAccessToken = signAccessToken(userId, sessionId, nextAccessExpMs);
 
-    // Rotaciona o refresh token no banco e emite novos cookies HttpOnly
+    // Rotaciona primeiro no banco de forma condicional e só grava cookies se esta requisição venceu a corrida
     try {
-      cookieStore.set(ACCESS_COOKIE_NAME, nextAccessToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        expires: new Date(nextAccessExpMs),
-        maxAge: ACCESS_TTL_SECONDS,
-      });
-      cookieStore.set(REFRESH_COOKIE_NAME, newRawRefresh, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        expires: nextRefreshExpires,
-        maxAge: REFRESH_MAX_AGE_SECONDS,
-      });
-      cookieStore.set(LEGACY_SESSION_COOKIE_NAME, "", {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 0,
-      });
-
-      await db.execute({
+      const rotateRes = await db.execute({
         sql: `
           UPDATE sessions
           SET id = ?, token_hash = ?, last_used_at = ?, expires_at = ?
@@ -427,8 +411,34 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
           oldHash,
         ],
       });
+
+      if (rotateRes.rowsAffected > 0) {
+        cookieStore.set(ACCESS_COOKIE_NAME, nextAccessToken, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          expires: new Date(nextAccessExpMs),
+          maxAge: ACCESS_TTL_SECONDS,
+        });
+        cookieStore.set(REFRESH_COOKIE_NAME, newRawRefresh, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          expires: nextRefreshExpires,
+          maxAge: REFRESH_MAX_AGE_SECONDS,
+        });
+        cookieStore.set(LEGACY_SESSION_COOKIE_NAME, "", {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 0,
+        });
+      }
     } catch {
-      // Se executado em contexto onde cookies são read-only, mantém o token atual sem rotacionar no banco
+      // Se executado em contexto read-only, o refresh ocorrerá na próxima chamada de API
     }
 
     return buildAuthContext(userId, userEmail, approvalStatus);

@@ -145,3 +145,42 @@ export function isSameOriginRequest(request: Request): boolean {
     return false;
   }
 }
+
+const SAFE_HOSTNAME_RE = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+
+/**
+ * Resolve a origem canônica da aplicação com proteção contra Host Header Injection e Open Redirect.
+ * Em produção, prioriza NEXT_PUBLIC_APP_URL / VERCEL_PROJECT_PRODUCTION_URL e força https://.
+ */
+export function resolveSafeBaseOrigin(request: Request): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || "")
+    .trim()
+    .replace(/\/$/, "");
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.origin;
+      }
+    } catch {
+      // ignore invalid env
+    }
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    const vercelProd = (process.env.VERCEL_PROJECT_PRODUCTION_URL || "").trim();
+    if (vercelProd && SAFE_HOSTNAME_RE.test(vercelProd)) {
+      return `https://${vercelProd}`;
+    }
+    const vercelUrl = (process.env.VERCEL_URL || "").trim();
+    if (vercelUrl && SAFE_HOSTNAME_RE.test(vercelUrl)) {
+      return `https://${vercelUrl}`;
+    }
+  }
+
+  const reqUrl = new URL(request.url);
+  if (process.env.NODE_ENV === "production") {
+    return `https://${reqUrl.host}`;
+  }
+  return reqUrl.origin;
+}

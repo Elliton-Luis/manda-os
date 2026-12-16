@@ -6,16 +6,11 @@ import {
   verifyAdminEntryAccess,
 } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
-import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
-
-function resolveBaseOrigin(request: Request): string {
-  const configured = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/$/, "");
-  if (configured) return configured;
-  const proto = request.headers.get("x-forwarded-proto") || "https";
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  if (host) return `${proto}://${host}`;
-  return new URL(request.url).origin;
-}
+import {
+  isSameOriginRequest,
+  readJsonWithLimit,
+  resolveSafeBaseOrigin,
+} from "@/lib/security";
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
@@ -56,7 +51,7 @@ export async function POST(request: Request) {
 
   await setAdminOAuthCookie(state, codeVerifier);
 
-  const redirectUri = `${resolveBaseOrigin(request)}/api/admin/google/callback`;
+  const redirectUri = `${resolveSafeBaseOrigin(request)}/api/admin/google/callback`;
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
     redirect_uri: redirectUri,

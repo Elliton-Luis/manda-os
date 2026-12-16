@@ -127,6 +127,11 @@ export default function ConfiguracoesPage() {
             {/* Logo da loja */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
+                <label
+                  htmlFor="shop-logo-input"
+                  title="Clique para enviar ou trocar a logo"
+                  className="cursor-pointer transition duration-400 hover:scale-105"
+                >
                 {form.logoUrl ? (
                   <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-[#1b191a]/[0.1] bg-[#f6f9fe]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -137,10 +142,11 @@ export default function ConfiguracoesPage() {
                     />
                   </div>
                 ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-[#1b191a]/[0.18] bg-[#f6f9fe]/70 text-[#858081]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-[#1b191a]/[0.18] bg-[#f6f9fe]/70 text-[#858081] hover:border-[#1b191a]/35 hover:text-[#1b191a]">
                     <ImagePlus className="h-5 w-5" />
                   </div>
                 )}
+                </label>
                 <div>
                   <p className="text-xs font-medium text-[#1b191a]">
                     Logo da loja
@@ -161,16 +167,20 @@ export default function ConfiguracoesPage() {
                     Remover
                   </button>
                 )}
-                <label className="btn-glass cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium">
+                <label
+                  htmlFor="shop-logo-input"
+                  className="btn-glass cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium"
+                >
                   {uploadingLogo ? "Enviando..." : form.logoUrl ? "Trocar" : "Enviar"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingLogo}
-                    onChange={handleLogoSelect}
-                    className="hidden"
-                  />
                 </label>
+                <input
+                  id="shop-logo-input"
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingLogo}
+                  onChange={handleLogoSelect}
+                  className="hidden"
+                />
               </div>
             </div>
 

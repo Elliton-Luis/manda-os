@@ -9,18 +9,10 @@ import {
 import { logAdminAudit } from "@/lib/db";
 import { checkRateLimit, getClientIp, timingSafeSecretCompare } from "@/lib/kv";
 import { isTotpConfigured } from "@/lib/totp";
-
-function resolveBaseOrigin(request: Request): string {
-  const configured = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/$/, "");
-  if (configured) return configured;
-  const proto = request.headers.get("x-forwarded-proto") || "https";
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  if (host) return `${proto}://${host}`;
-  return new URL(request.url).origin;
-}
+import { resolveSafeBaseOrigin } from "@/lib/security";
 
 export async function GET(request: Request) {
-  const baseOrigin = resolveBaseOrigin(request);
+  const baseOrigin = resolveSafeBaseOrigin(request);
   const ip = getClientIp(request);
 
   if (!isGoogleAdminConfigured()) {

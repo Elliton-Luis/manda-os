@@ -25,10 +25,10 @@ export async function POST(request: Request) {
 
   try {
     const ip = getClientIp(request);
-    const allowed = await checkRateLimit(`register:${ip}`, 10, 600);
+    const allowed = await checkRateLimit(`register:${ip}`, 3, 3600);
     if (!allowed) {
       return NextResponse.json(
-        { error: "Muitas tentativas. Aguarde alguns minutos." },
+        { error: "Muitas tentativas de cadastro. Aguarde antes de tentar novamente." },
         { status: 429 }
       );
     }

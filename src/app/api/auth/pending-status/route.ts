@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import {
   clearPendingApprovalToken,
+  createSession,
   getPendingApprovalPayload,
 } from "@/lib/auth";
 import { ensureSchema, isTursoConfigured } from "@/lib/db";
+import { getClientIp } from "@/lib/kv";
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
 
   if (!isTursoConfigured()) {
@@ -43,10 +45,14 @@ export async function GET() {
     const shopName = row.shop_name ? String(row.shop_name) : "";
 
     if (approvalStatus === "approved") {
-      // Conta já liberada: desativa o token de espera para o lojista fazer o login definitivo
-      await clearPendingApprovalToken();
+      // Conta aprovada: já cria Access + Refresh Token (e desativa o token de espera) para entrar direto no /app
+      await createSession(pending.userId, {
+        ip: getClientIp(request),
+        userAgent: request.headers.get("user-agent") || undefined,
+      });
       return NextResponse.json({
         status: "approved",
+        autoLoggedIn: true,
         email,
         shopName,
       });

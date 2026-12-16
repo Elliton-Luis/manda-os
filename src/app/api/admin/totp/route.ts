@@ -22,8 +22,11 @@ export async function POST(request: Request) {
   }
 
   const ip = getClientIp(request);
-  const allowed = await checkRateLimit(`admin-totp:${ip}`, 5, 900);
-  if (!allowed) {
+  const [allowedIp, allowedGlobal] = await Promise.all([
+    checkRateLimit(`admin-totp:${ip}`, 5, 900),
+    checkRateLimit("admin-totp:global", 8, 900),
+  ]);
+  if (!allowedIp || !allowedGlobal) {
     await logAdminAudit({
       action: "totp_login",
       status: "denied",

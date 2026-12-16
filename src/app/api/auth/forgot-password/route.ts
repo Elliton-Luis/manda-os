@@ -1,23 +1,15 @@
 import crypto from "crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { ensureSchema, isTursoConfigured } from "@/lib/db";
 import { isBrevoConfigured, sendMagicAccessEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp, hashToken } from "@/lib/kv";
-import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
+import {
+  isSameOriginRequest,
+  readJsonWithLimit,
+  resolveSafeBaseOrigin,
+} from "@/lib/security";
 
 const TOKEN_TTL_MINUTES = 20;
-
-function resolveBaseOrigin(request: Request): string {
-  const configured = (process.env.NEXT_PUBLIC_APP_URL || "")
-    .trim()
-    .replace(/\/$/, "");
-  if (configured) return configured;
-  const proto = request.headers.get("x-forwarded-proto") || "https";
-  const host =
-    request.headers.get("x-forwarded-host") || request.headers.get("host");
-  if (host) return `${proto}://${host}`;
-  return new URL(request.url).origin;
-}
 
 export async function POST(request: Request) {
   if (!isTursoConfigured()) {
@@ -138,11 +130,14 @@ export async function POST(request: Request) {
       args: [tokenHash, userId, expiresAt, now.toISOString()],
     });
 
-    const actionUrl = `${resolveBaseOrigin(request)}/redefinir-senha?token=${encodeURIComponent(rawToken)}`;
-    await sendMagicAccessEmail({
-      toEmail: email,
-      shopName,
-      actionUrl,
+    const actionUrl = `${resolveSafeBaseOrigin(request)}/redefinir-senha?token=${encodeURIComponent(rawToken)}`;
+    // Envia em segundo plano via after() para equalizar tempo de resposta (anti-enumeração)
+    after(async () => {
+      await sendMagicAccessEmail({
+        toEmail: email,
+        shopName,
+        actionUrl,
+      });
     });
 
     return genericSuccess;

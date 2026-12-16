@@ -319,12 +319,15 @@ export async function PATCH(
       }
     }
 
-    // Deleta do R2 qualquer foto que foi removida/trocada nesta edição
+    // Deleta do R2 qualquer foto removida/trocada nesta edição (aguarda concluir antes de responder no serverless)
     const nextPhotosSet = new Set(updatedOrder.photos || []);
-    for (const oldPhoto of current.photos || []) {
-      if (!nextPhotosSet.has(oldPhoto)) {
-        void deleteFromR2ByUrl(oldPhoto, auth.shop.id);
-      }
+    const removedPhotos = (current.photos || []).filter(
+      (oldPhoto) => !nextPhotosSet.has(oldPhoto)
+    );
+    if (removedPhotos.length > 0) {
+      await Promise.allSettled(
+        removedPhotos.map((oldPhoto) => deleteFromR2ByUrl(oldPhoto, auth.shop.id))
+      );
     }
 
     return NextResponse.json({ order: updatedOrder });
@@ -382,6 +385,11 @@ export async function DELETE(
         ? await getOrderPhotos(id, existingRes.rows[0].photos_json)
         : [];
 
+    await db.execute({
+      sql: "DELETE FROM order_photos WHERE order_id = ? AND shop_id = ?",
+      args: [id, auth.shop.id],
+    });
+
     const deleteRes = await db.execute({
       sql: "DELETE FROM service_orders WHERE id = ? AND shop_id = ?",
       args: [id, auth.shop.id],
@@ -406,8 +414,10 @@ export async function DELETE(
         }
       }
 
-      for (const photo of oldPhotos) {
-        void deleteFromR2ByUrl(photo, auth.shop.id);
+      if (oldPhotos.length > 0) {
+        await Promise.allSettled(
+          oldPhotos.map((photo) => deleteFromR2ByUrl(photo, auth.shop.id))
+        );
       }
     }
 

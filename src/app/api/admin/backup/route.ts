@@ -29,6 +29,13 @@ export async function GET(request: Request) {
 
   // Step-up 2FA: exige código TOTP fresco para baixar backup quando 2FA está ativo
   if (isTotpConfigured()) {
+    const allowedGlobalTotp = await checkRateLimit("admin-backup-totp:global", 8, 900);
+    if (!allowedGlobalTotp) {
+      return NextResponse.json(
+        { error: "Muitas tentativas de 2FA no backup. Aguarde 15 minutos." },
+        { status: 429 }
+      );
+    }
     const totpHeader = (request.headers.get("x-admin-totp") || "").trim();
     const okTotp = await verifyAdminTotp(totpHeader, "backup");
     if (!okTotp) {

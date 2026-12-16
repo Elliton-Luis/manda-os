@@ -127,9 +127,9 @@ export async function PUT(request: Request) {
       args: [auth.shop.id],
     });
 
-    // Deleta a logo antiga do R2 caso tenha sido trocada ou removida
+    // Deleta a logo antiga do R2 caso tenha sido trocada ou removida (aguarda concluir no serverless)
     if (previousLogoUrl && previousLogoUrl !== logoUrl) {
-      void deleteFromR2ByUrl(previousLogoUrl, auth.shop.id);
+      await deleteFromR2ByUrl(previousLogoUrl, auth.shop.id).catch(() => {});
     }
 
     return NextResponse.json({

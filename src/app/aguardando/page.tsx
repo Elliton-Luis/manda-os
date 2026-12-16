@@ -35,6 +35,10 @@ export default function AguardandoPage() {
         setData(json);
         if (json.status === "none") {
           window.location.replace("/entrar");
+        } else if (json.status === "approved") {
+          window.setTimeout(() => {
+            window.location.assign("/app");
+          }, 900);
         }
       }
     } finally {
@@ -93,14 +97,14 @@ export default function AguardandoPage() {
                 <strong className="font-semibold text-[#1b191a]">
                   {data.shopName || "sua loja"}
                 </strong>
-                . Faça login agora para começar a criar suas ordens de serviço.
+                . Redirecionando automaticamente para o seu painel...
               </p>
 
               <Link
-                href="/entrar"
+                href="/app"
                 className="btn-ink mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold"
               >
-                <span>Entrar no mandaOS</span>
+                <span>Abrir meu painel agora</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

@@ -79,7 +79,7 @@ export async function GET() {
     const db = await ensureSchema();
     const nowIso = new Date().toISOString();
 
-    const [shopsRes, sessionsRes] = await Promise.all([
+    const [shopsRes, sessionsRes, revenueAggRes] = await Promise.all([
       db.execute(`
         SELECT
           s.id,
@@ -118,6 +118,16 @@ export async function GET() {
         `,
         args: [nowIso],
       }),
+      // Agregação SQL real sem LIMIT 200 (imune a truncamento por contas pendentes)
+      db.execute(`
+        SELECT
+          COALESCE(SUM(CASE WHEN s.renewals_count > 0 THEN s.renewals_count ELSE 0 END), 0) AS total_months,
+          COALESCE(SUM(CASE WHEN s.plan_status = 'active' THEN 1 ELSE 0 END), 0) AS active_count
+        FROM shops s
+        INNER JOIN users u ON u.id = s.user_id
+        WHERE LOWER(u.email) != 'demo@mandaos.com.br'
+          AND COALESCE(u.approval_status, 'approved') = 'approved'
+      `),
     ]);
 
     const shops = shopsRes.rows.map((r) => ({
@@ -145,19 +155,10 @@ export async function GET() {
       expiresAt: String(r.expires_at),
     }));
 
-    // Cálculo seguro no servidor do lucro presumido (tempo renovado × valor mensal)
-    const realShops = shops.filter(
-      (s) =>
-        s.ownerEmail.toLowerCase() !== "demo@mandaos.com.br" &&
-        s.approvalStatus === "approved"
-    );
-    const totalMonthsSold = realShops.reduce(
-      (sum, s) => sum + Math.max(0, s.renewalsCount),
-      0
-    );
-    const activeShopsCount = realShops.filter(
-      (s) => s.planStatus === "active"
-    ).length;
+    // Cálculo seguro via agregação SQL (não trunca com LIMIT 200)
+    const aggRow = revenueAggRes.rows[0];
+    const totalMonthsSold = Number(aggRow?.total_months ?? 0);
+    const activeShopsCount = Number(aggRow?.active_count ?? 0);
     const presumedTotal = Math.round(totalMonthsSold * monthlyPrice * 100) / 100;
     const estimatedMrr = Math.round(activeShopsCount * monthlyPrice * 100) / 100;
 

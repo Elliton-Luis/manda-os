@@ -11,7 +11,6 @@ import {
   isAdminEntryGateConfigured,
   isAllowedAdminEmail,
   verifyAdminEntryToken,
-  verifyAdminPassword,
 } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp, hashToken } from "@/lib/kv";
 import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
@@ -80,12 +79,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Porta discreta para abrir /admin a partir do PWA no celular (não faz bypass de Google Auth / 2FA)
-    if (isAllowedAdminEmail(email)) {
-      const gateMatches = isAdminEntryGateConfigured()
-        ? verifyAdminEntryToken(password)
-        : verifyAdminPassword(password);
-      if (gateMatches) {
+    // Porta discreta para abrir /admin no PWA quando ADMIN_ENTRY_TOKEN estiver configurado (não faz bypass de Google Auth / 2FA)
+    if (isAdminEntryGateConfigured() && isAllowedAdminEmail(email)) {
+      const gateAllowed = await checkRateLimit(`admin-gate:${ip}`, 5, 900);
+      if (gateAllowed && verifyAdminEntryToken(password)) {
         await createAdminGateCookie();
         await logAdminAudit({
           action: "admin_gate_unlock",
