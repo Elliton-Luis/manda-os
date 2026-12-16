@@ -325,9 +325,19 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                 <p className="text-[11px] font-medium uppercase tracking-wider text-[#858081]">
                   Cliente
                 </p>
-                <p className="mt-1 text-base font-semibold text-[#1b191a]">
-                  {order.customerName}
-                </p>
+                <div className="mt-1 flex items-center gap-2">
+                  <p className="text-base font-semibold text-[#1b191a]">
+                    {order.customerName}
+                  </p>
+                  <Link
+                    href={`/editar/${order.id}`}
+                    className="no-print btn-glass inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]"
+                    title="Editar ordem de serviço"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>Editar</span>
+                  </Link>
+                </div>
                 {order.customerPhone && (
                   <p className="mt-0.5 text-xs text-[#5c5758]">
                     {order.customerPhone}

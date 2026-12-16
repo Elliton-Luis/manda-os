@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   MessageCircle,
+  Pencil,
   Plus,
   Search,
 } from "lucide-react";
@@ -207,11 +208,11 @@ export default function DashboardPage() {
                   key={order.id}
                   className="glass-card glass-interactive group flex items-center justify-between gap-3 rounded-xl p-4 sm:px-5"
                 >
-                  <Link
-                    href={`/os/${order.id}`}
-                    className="min-w-0 flex-1 py-0.5"
-                  >
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1 py-0.5">
+                    <Link
+                      href={`/os/${order.id}`}
+                      className="flex items-center gap-2"
+                    >
                       <span className="font-mono text-xs font-medium text-[#858081]">
                         {formatOrderNumber(order.number)}
                       </span>
@@ -223,15 +224,31 @@ export default function DashboardPage() {
                         />
                         {meta.shortLabel}
                       </span>
-                    </div>
+                    </Link>
 
-                    <p className="mt-1.5 truncate text-base font-semibold tracking-tight text-[#1b191a]">
-                      {order.customerName}
-                    </p>
-                    <p className="truncate text-xs text-[#5c5758]">
+                    <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
+                      <Link
+                        href={`/os/${order.id}`}
+                        className="truncate text-base font-semibold tracking-tight text-[#1b191a]"
+                      >
+                        {order.customerName}
+                      </Link>
+                      <Link
+                        href={`/editar/${order.id}`}
+                        title={`Editar OS ${order.number}`}
+                        aria-label={`Editar OS ${order.number}`}
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#858081] transition hover:bg-[#1b191a]/[0.07] hover:text-[#1b191a]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                    <Link
+                      href={`/os/${order.id}`}
+                      className="block truncate text-xs text-[#5c5758]"
+                    >
                       {order.itemTitle}
-                    </p>
-                  </Link>
+                    </Link>
+                  </div>
 
                   <div className="flex shrink-0 items-center gap-2.5">
                     <Link
