@@ -205,7 +205,7 @@ export default function DashboardPage() {
               return (
                 <div
                   key={order.id}
-                  className="glass-card group flex items-center justify-between gap-3 rounded-xl p-4 transition hover:bg-[#f8fbff]/95 sm:px-5"
+                  className="glass-card glass-interactive group flex items-center justify-between gap-3 rounded-xl p-4 sm:px-5"
                 >
                   <Link
                     href={`/os/${order.id}`}
@@ -262,7 +262,7 @@ export default function DashboardPage() {
                       aria-label={`Abrir OS ${order.number}`}
                       className="hidden h-8 w-8 items-center justify-center rounded-lg text-[#8c7f81] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819] sm:flex"
                     >
-                      <ChevronRight className="h-4 w-4" />
+                      <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                     </Link>
                   </div>
                 </div>
