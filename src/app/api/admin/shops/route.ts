@@ -4,12 +4,14 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import {
   ensureSchema,
   getDemoEnabled,
+  getMonthlyPlanPrice,
   getRecentAdminAuditLogs,
   getRegistrationEnabled,
   isTursoConfigured,
   logAdminAudit,
   pingTurso,
   setDemoEnabled,
+  setMonthlyPlanPrice,
   setRegistrationEnabled,
 } from "@/lib/db";
 import { deleteSharedOrder, getClientIp, pingRedis } from "@/lib/kv";
@@ -28,6 +30,7 @@ const VALID_ADMIN_ACTIONS = new Set([
   "reject_user",
   "revoke_session",
   "revoke_user_sessions",
+  "set_monthly_price",
 ]);
 
 export async function GET() {
@@ -37,12 +40,13 @@ export async function GET() {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  const [redis, turso, demoEnabled, registrationEnabled, auditLogs] =
+  const [redis, turso, demoEnabled, registrationEnabled, monthlyPrice, auditLogs] =
     await Promise.all([
       pingRedis(),
       pingTurso(),
       getDemoEnabled(),
       getRegistrationEnabled(),
+      getMonthlyPlanPrice(),
       getRecentAdminAuditLogs(30),
     ]);
   const r2 = getR2Status();
@@ -58,6 +62,13 @@ export async function GET() {
       demoEnabled,
       registrationEnabled,
       totpEnabled,
+      revenue: {
+        monthlyPrice,
+        totalMonthsSold: 0,
+        presumedTotal: 0,
+        activeShopsCount: 0,
+        estimatedMrr: 0,
+      },
       auditLogs,
       shops: [],
       sessions: [],
@@ -134,6 +145,22 @@ export async function GET() {
       expiresAt: String(r.expires_at),
     }));
 
+    // Cálculo seguro no servidor do lucro presumido (tempo renovado × valor mensal)
+    const realShops = shops.filter(
+      (s) =>
+        s.ownerEmail.toLowerCase() !== "demo@mandaos.com.br" &&
+        s.approvalStatus === "approved"
+    );
+    const totalMonthsSold = realShops.reduce(
+      (sum, s) => sum + Math.max(0, s.renewalsCount),
+      0
+    );
+    const activeShopsCount = realShops.filter(
+      (s) => s.planStatus === "active"
+    ).length;
+    const presumedTotal = Math.round(totalMonthsSold * monthlyPrice * 100) / 100;
+    const estimatedMrr = Math.round(activeShopsCount * monthlyPrice * 100) / 100;
+
     return NextResponse.json({
       health: {
         redis: redis.pingOk,
@@ -143,6 +170,13 @@ export async function GET() {
       demoEnabled,
       registrationEnabled,
       totpEnabled,
+      revenue: {
+        monthlyPrice,
+        totalMonthsSold,
+        presumedTotal,
+        activeShopsCount,
+        estimatedMrr,
+      },
       auditLogs,
       shops,
       sessions,
@@ -181,6 +215,7 @@ export async function PATCH(request: Request) {
       sessionKey?: string;
       action?: string;
       enabled?: boolean;
+      monthlyPrice?: number;
     }>(request, 16 * 1024);
     if (parsed.errorResponse) return parsed.errorResponse;
     const body = parsed.data || {};
@@ -190,6 +225,21 @@ export async function PATCH(request: Request) {
     }
 
     const ip = getClientIp(request);
+
+    if (body.action === "set_monthly_price") {
+      const price = Number(body.monthlyPrice);
+      if (!Number.isFinite(price) || price < 0 || price > 100000) {
+        return NextResponse.json({ error: "Valor mensal inválido." }, { status: 400 });
+      }
+      await setMonthlyPlanPrice(price);
+      await logAdminAudit({
+        action: "set_monthly_price",
+        status: "ok",
+        ip,
+        detail: `Mensalidade base ajustada para R$ ${price.toFixed(2)}`,
+      });
+      return NextResponse.json({ ok: true, monthlyPrice: price });
+    }
 
     if (body.action === "toggle_demo") {
       await setDemoEnabled(Boolean(body.enabled));

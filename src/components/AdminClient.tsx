@@ -7,6 +7,8 @@ import {
   CalendarPlus,
   Check,
   Download,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   LogOut,
@@ -18,13 +20,14 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  TrendingUp,
   UserCheck,
   Users,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
 import { useOS } from "@/context/OSContext";
 
@@ -57,6 +60,14 @@ interface HealthSummary {
   redis: boolean;
   turso: boolean;
   r2: boolean;
+}
+
+interface RevenueSummary {
+  monthlyPrice: number;
+  totalMonthsSold: number;
+  presumedTotal: number;
+  activeShopsCount: number;
+  estimatedMrr: number;
 }
 
 interface AuditLogRow {
@@ -93,6 +104,7 @@ const ACTION_LABELS: Record<string, string> = {
   reject_user: "Recusar conta",
   revoke_session: "Encerrar sessão",
   revoke_user_sessions: "Encerrar sessões",
+  set_monthly_price: "Valor mensalidade",
   shop_add_30d: "Renovação +30d",
   shop_pause: "Pausar loja",
   shop_activate: "Ativar loja",
@@ -148,6 +160,10 @@ export function AdminClient({
   const [shops, setShops] = useState<AdminShopRow[]>([]);
   const [sessions, setSessions] = useState<AdminSessionRow[]>([]);
   const [health, setHealth] = useState<HealthSummary | null>(null);
+  const [revenue, setRevenue] = useState<RevenueSummary | null>(null);
+  const [showRevenue, setShowRevenue] = useState(false);
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [priceInput, setPriceInput] = useState("49");
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [registrationEnabled, setRegistrationEnabled] = useState(false);
@@ -180,6 +196,7 @@ export function AdminClient({
         shops: AdminShopRow[];
         sessions?: AdminSessionRow[];
         health: HealthSummary;
+        revenue?: RevenueSummary;
         demoEnabled?: boolean;
         registrationEnabled?: boolean;
         totpEnabled?: boolean;
@@ -188,6 +205,10 @@ export function AdminClient({
       setShops(data.shops || []);
       setSessions(data.sessions || []);
       setHealth(data.health || null);
+      if (data.revenue) {
+        setRevenue(data.revenue);
+        setPriceInput(String(data.revenue.monthlyPrice));
+      }
       setDemoEnabled(Boolean(data.demoEnabled));
       setRegistrationEnabled(Boolean(data.registrationEnabled));
       if (typeof data.totpEnabled === "boolean") {
@@ -349,6 +370,29 @@ export function AdminClient({
       await loadAdminData();
     } finally {
       setDownloadingBackup(false);
+      setOverlayState(null);
+    }
+  }
+
+  async function handleSaveMonthlyPrice(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = Number(priceInput.replace(",", "."));
+    if (!Number.isFinite(parsed) || parsed < 0) return;
+    setOverlayState({
+      title: "Atualizando valor da mensalidade...",
+      subtitle: "Recalculando lucro presumido no servidor...",
+    });
+    try {
+      const res = await fetch("/api/admin/shops", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_monthly_price", monthlyPrice: parsed }),
+      });
+      if (res.ok) {
+        setEditingPrice(false);
+        await loadAdminData();
+      }
+    } finally {
       setOverlayState(null);
     }
   }
@@ -834,7 +878,110 @@ export function AdminClient({
 
         {/* ABA 1: USUÁRIOS */}
         {activeTab === "usuarios" && (
-          <section className="mt-5 space-y-2.5">
+          <div className="mt-5 space-y-4">
+            {/* Card de Lucro Presumido (mascarado por padrão) */}
+            {revenue && (
+              <section className="glass-card rounded-xl p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e2f1e8]/90 text-[#285e40]">
+                      <TrendingUp className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm font-semibold text-[#1b191a]">
+                        Lucro presumido
+                      </h2>
+                      <p className="text-[11px] text-[#5c5758]">
+                        {revenue.totalMonthsSold}{" "}
+                        {revenue.totalMonthsSold === 1
+                          ? "mês renovado"
+                          : "meses renovados"}{" "}
+                        × {formatCurrency(revenue.monthlyPrice)}/mês
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingPrice((v) => !v)}
+                      className="btn-glass rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                    >
+                      {editingPrice ? "Cancelar" : "Valor/mês"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowRevenue((v) => !v)}
+                      aria-label={
+                        showRevenue ? "Ocultar valores" : "Mostrar valores"
+                      }
+                      title={showRevenue ? "Ocultar valores" : "Mostrar valores"}
+                      className="btn-glass flex h-7 w-7 items-center justify-center rounded-lg"
+                    >
+                      {showRevenue ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <div className="rounded-lg bg-[#f6f9fe]/85 px-3.5 py-2.5 ring-1 ring-[#1b191a]/[0.06]">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-[#858081]">
+                      Acumulado (tempo × valor)
+                    </p>
+                    <p className="mt-0.5 text-lg font-semibold tracking-tight text-[#1b191a]">
+                      {showRevenue
+                        ? formatCurrency(revenue.presumedTotal)
+                        : "R$ •••••"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-[#f6f9fe]/85 px-3.5 py-2.5 ring-1 ring-[#1b191a]/[0.06]">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-[#858081]">
+                      Mensal ativo ({revenue.activeShopsCount}{" "}
+                      {revenue.activeShopsCount === 1 ? "loja" : "lojas"})
+                    </p>
+                    <p className="mt-0.5 text-lg font-semibold tracking-tight text-[#285e40]">
+                      {showRevenue
+                        ? formatCurrency(revenue.estimatedMrr)
+                        : "R$ •••••"}
+                    </p>
+                  </div>
+                </div>
+
+                {editingPrice && (
+                  <form
+                    onSubmit={handleSaveMonthlyPrice}
+                    className="mt-3 flex items-center gap-2 border-t border-[#1b191a]/[0.06] pt-3"
+                  >
+                    <label className="text-xs text-[#5c5758]">
+                      Mensalidade base (R$):
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100000"
+                      required
+                      value={priceInput}
+                      onChange={(e) => setPriceInput(e.target.value)}
+                      className="glass-input w-28 rounded-lg px-2.5 py-1.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="btn-ink rounded-lg px-3 py-1.5 text-xs font-semibold"
+                    >
+                      Salvar
+                    </button>
+                  </form>
+                )}
+              </section>
+            )}
+
+            <section className="space-y-2.5">
             {managedShops.length === 0 ? (
               <div className="glass-card rounded-xl p-8 text-center text-xs text-[#5c5758]">
                 Nenhuma loja aprovada cadastrada ainda.
@@ -912,6 +1059,13 @@ export function AdminClient({
 
                     {!isDemo && (
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        {revenue && shop.renewalsCount > 0 && showRevenue && (
+                          <span className="rounded-md bg-[#e2f1e8]/80 px-2 py-1 text-[11px] font-semibold text-[#285e40]">
+                            {formatCurrency(
+                              shop.renewalsCount * revenue.monthlyPrice
+                            )}
+                          </span>
+                        )}
                         {isRejected ? (
                           <button
                             type="button"
@@ -970,6 +1124,7 @@ export function AdminClient({
               })
             )}
           </section>
+          </div>
         )}
 
         {/* ABA 2: SESSÕES + AUDITORIA */}

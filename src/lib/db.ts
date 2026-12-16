@@ -304,6 +304,38 @@ export async function setRegistrationEnabled(enabled: boolean): Promise<void> {
   });
 }
 
+export async function getMonthlyPlanPrice(): Promise<number> {
+  if (!isTursoConfigured()) return 49;
+  try {
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: "SELECT value FROM app_settings WHERE key = 'monthly_price' LIMIT 1",
+      args: [],
+    });
+    if (res.rows.length === 0) return 49;
+    const parsed = Number(res.rows[0].value);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100000
+      ? parsed
+      : 49;
+  } catch {
+    return 49;
+  }
+}
+
+export async function setMonthlyPlanPrice(price: number): Promise<void> {
+  const safe = Math.round(Math.min(100000, Math.max(0, price)) * 100) / 100;
+  const db = await ensureSchema();
+  const nowIso = new Date().toISOString();
+  await db.execute({
+    sql: `
+      INSERT INTO app_settings (key, value, updated_at)
+      VALUES ('monthly_price', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `,
+    args: [String(safe), nowIso],
+  });
+}
+
 export async function pingTurso(): Promise<{
   configured: boolean;
   pingOk: boolean;
