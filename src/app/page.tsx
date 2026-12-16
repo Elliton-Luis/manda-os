@@ -19,6 +19,8 @@ import {
   formatCurrency,
   formatOrderNumber,
 } from "@/lib/format";
+import { buildShareUrl } from "@/lib/share";
+import { ServiceOrder } from "@/types/os";
 
 type SimpleTab = "abertas" | "prontas" | "todas";
 
@@ -72,9 +74,9 @@ export default function DashboardPage() {
     });
   }, [orders, search, tab]);
 
-  function getPublicUrl(orderId: string) {
+  function getPublicUrl(order: ServiceOrder) {
     if (typeof window === "undefined") return "";
-    return `${window.location.origin}/os/${orderId}`;
+    return buildShareUrl(window.location.origin, order, shop);
   }
 
   return (
@@ -200,7 +202,7 @@ export default function DashboardPage() {
               const whatsappHref = buildWhatsAppUrl(
                 order,
                 shop,
-                getPublicUrl(order.id)
+                getPublicUrl(order)
               );
 
               return (

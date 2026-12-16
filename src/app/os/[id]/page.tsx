@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -15,7 +15,12 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { useOS } from "@/context/OSContext";
-import { ORDER_STATUS_META, OrderStatus, PROGRESS_STEPS } from "@/types/os";
+import {
+  ORDER_STATUS_META,
+  OrderStatus,
+  PROGRESS_STEPS,
+  ShopProfile,
+} from "@/types/os";
 import {
   buildWhatsAppMessage,
   buildWhatsAppUrl,
@@ -25,23 +30,44 @@ import {
   formatDate,
   formatDateTime,
   formatOrderNumber,
+  sanitizePhone,
 } from "@/lib/format";
+import { buildShareUrl, decodeSharePayload } from "@/lib/share";
 
 function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const searchParams = useSearchParams();
   const justCreated = searchParams.get("criada") === "1";
+  const encodedData = searchParams.get("d");
 
-  const { getOrderById, shop, hydrated, updateOrderStatus, toggleOrderPaid } =
-    useOS();
+  const {
+    getOrderById,
+    shop: localShop,
+    hydrated,
+    updateOrderStatus,
+    toggleOrderPaid,
+  } = useOS();
 
   const [copied, setCopied] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [showMessagePreview, setShowMessagePreview] = useState(false);
 
-  const order = getOrderById(id);
+  const sharedPayload = useMemo(
+    () => decodeSharePayload(encodedData),
+    [encodedData]
+  );
 
-  if (!hydrated) {
+  const localOrder = getOrderById(id);
+  const isExternalView = Boolean(sharedPayload);
+  const order = isExternalView ? sharedPayload?.o : localOrder;
+  const shop: ShopProfile = isExternalView && sharedPayload
+    ? {
+        ...localShop,
+        ...sharedPayload.s,
+      }
+    : localShop;
+
+  if (!hydrated && !sharedPayload) {
     return (
       <div className="min-h-screen px-4 py-16 text-center text-sm text-[#5c5758]">
         Carregando...
@@ -56,12 +82,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-base font-semibold text-[#1b191a]">
             Ordem não encontrada
           </p>
+          <p className="mt-1.5 text-xs text-[#5c5758]">
+            Peça ao estabelecimento um link atualizado da sua ordem de serviço.
+          </p>
           <Link
             href="/"
             className="btn-ink mt-5 inline-flex items-center gap-1.5 rounded-lg px-5 py-2 text-xs font-semibold"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Voltar
+            Início
           </Link>
         </div>
       </div>
@@ -70,10 +99,22 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
   const publicUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/os/${order.id}`
+      ? buildShareUrl(window.location.origin, order, shop)
       : "";
   const whatsappUrl = buildWhatsAppUrl(order, shop, publicUrl);
   const whatsappMessage = buildWhatsAppMessage(order, shop, publicUrl);
+
+  const shopPhoneDigits = sanitizePhone(shop.phone || "");
+  const clientApproveUrl = shopPhoneDigits
+    ? `https://wa.me/${shopPhoneDigits}?text=${encodeURIComponent(
+        `Olá! Aprovei o orçamento da OS ${formatOrderNumber(order.number)} (${order.itemTitle}).`
+      )}`
+    : "";
+  const clientContactUrl = shopPhoneDigits
+    ? `https://wa.me/${shopPhoneDigits}?text=${encodeURIComponent(
+        `Olá! Gostaria de falar sobre a OS ${formatOrderNumber(order.number)}.`
+      )}`
+    : "";
 
   const subtotal = calculateSubtotal(order);
   const total = calculateTotal(order);
@@ -95,26 +136,34 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       {/* Barra flutuante minimalista (não imprime) */}
       <div className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
         <div className="glass-panel mx-auto flex max-w-2xl items-center justify-between gap-2 rounded-xl px-3.5 py-2">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Ordens</span>
-          </Link>
+          {isExternalView ? (
+            <span className="truncate px-2 text-xs font-medium text-[#5c5758]">
+              {shop.name}
+            </span>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Ordens</span>
+            </Link>
+          )}
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setShowActions((v) => !v)}
-              className={`btn-glass flex h-9 w-9 items-center justify-center rounded-lg ${
-                showActions ? "bg-[#1b191a]/[0.08]" : ""
-              }`}
-              title="Mais ações"
-              aria-label="Mais ações"
-            >
-              <MoreHorizontal className="h-4 w-4 text-[#1b191a]" />
-            </button>
+            {!isExternalView && (
+              <button
+                type="button"
+                onClick={() => setShowActions((v) => !v)}
+                className={`btn-glass flex h-9 w-9 items-center justify-center rounded-lg ${
+                  showActions ? "bg-[#1b191a]/[0.08]" : ""
+                }`}
+                title="Mais ações"
+                aria-label="Mais ações"
+              >
+                <MoreHorizontal className="h-4 w-4 text-[#1b191a]" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -126,20 +175,34 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               <span className="hidden sm:inline">PDF</span>
             </button>
 
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>WhatsApp</span>
-            </a>
+            {isExternalView ? (
+              clientContactUrl && (
+                <a
+                  href={clientContactUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>Falar com a loja</span>
+                </a>
+              )
+            ) : (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>WhatsApp</span>
+              </a>
+            )}
           </div>
         </div>
 
-        {/* Painel secundário escondido por padrão */}
-        {showActions && (
+        {/* Painel secundário escondido por padrão (apenas lojista) */}
+        {!isExternalView && showActions && (
           <div className="glass-card mx-auto mt-2.5 max-w-2xl rounded-xl p-4">
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -213,7 +276,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       <main className="mx-auto max-w-2xl px-4 pt-6 sm:px-6">
-        {justCreated && (
+        {!isExternalView && justCreated && (
           <div className="no-print glass-panel mb-4 flex items-center justify-between gap-3 rounded-xl px-5 py-3.5">
             <p className="text-xs font-medium text-[#1b191a]">
               OS {formatOrderNumber(order.number)} pronta para envio.
@@ -232,7 +295,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
         {/* Comprovante Apple Glass */}
         <article className="glass-card print-card overflow-hidden rounded-xl">
-          {/* Cabeçalho Off-Black levemente avermelhado */}
+          {/* Cabeçalho Off-Black */}
           <header className="bg-[#201d1e] px-6 py-6 text-[#f4f7fc] sm:px-8">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -307,14 +370,28 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   <p className="text-xs text-[#454142]">
                     Aguardando aprovação do cliente
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => updateOrderStatus(order.id, "aprovada")}
-                    className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
-                  >
-                    <ThumbsUp className="h-3.5 w-3.5" />
-                    Aprovar
-                  </button>
+                  {isExternalView ? (
+                    clientApproveUrl && (
+                      <a
+                        href={clientApproveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                      >
+                        <ThumbsUp className="h-3.5 w-3.5" />
+                        Aprovar no WhatsApp
+                      </a>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => updateOrderStatus(order.id, "aprovada")}
+                      className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                    >
+                      <ThumbsUp className="h-3.5 w-3.5" />
+                      Aprovar
+                    </button>
+                  )}
                 </div>
               )}
             </section>
@@ -329,14 +406,16 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   <p className="text-base font-semibold text-[#1b191a]">
                     {order.customerName}
                   </p>
-                  <Link
-                    href={`/editar/${order.id}`}
-                    className="no-print btn-glass inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]"
-                    title="Editar ordem de serviço"
-                  >
-                    <Pencil className="h-3 w-3" />
-                    <span>Editar</span>
-                  </Link>
+                  {!isExternalView && (
+                    <Link
+                      href={`/editar/${order.id}`}
+                      className="no-print btn-glass inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]"
+                      title="Editar ordem de serviço"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      <span>Editar</span>
+                    </Link>
+                  )}
                 </div>
                 {order.customerPhone && (
                   <p className="mt-0.5 text-xs text-[#5c5758]">
@@ -387,9 +466,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             <section className="border-t border-[#1b191a]/[0.07] pt-5">
               <div className="space-y-2">
                 {order.items.length === 0 ? (
-                  <p className="text-xs text-[#858081]">
-                    Valores a definir.
-                  </p>
+                  <p className="text-xs text-[#858081]">Valores a definir.</p>
                 ) : (
                   order.items.map((item) => (
                     <div
