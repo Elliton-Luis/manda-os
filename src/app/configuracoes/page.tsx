@@ -6,6 +6,7 @@ import { ArrowLeft, Check, ChevronDown, RotateCcw } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
 import { ShopProfile } from "@/types/os";
+import { formatPhoneInput } from "@/lib/format";
 
 export default function ConfiguracoesPage() {
   const { shop, updateShop, resetDemoData } = useOS();
@@ -60,6 +61,7 @@ export default function ConfiguracoesPage() {
               <input
                 type="text"
                 required
+                maxLength={80}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
@@ -72,9 +74,13 @@ export default function ConfiguracoesPage() {
                   WhatsApp
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={15}
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, phone: formatPhoneInput(e.target.value) })
+                  }
                   placeholder="(11) 99999-9999"
                   className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                 />
@@ -86,6 +92,7 @@ export default function ConfiguracoesPage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={140}
                   value={form.address}
                   onChange={(e) =>
                     setForm({ ...form, address: e.target.value })

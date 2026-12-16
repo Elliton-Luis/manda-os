@@ -11,7 +11,7 @@ import {
   OrderStatus,
   ServiceOrder,
 } from "@/types/os";
-import { calculateTotal, formatCurrency } from "@/lib/format";
+import { calculateTotal, formatCurrency, formatPhoneInput } from "@/lib/format";
 
 interface OrderFormProps {
   existingOrder?: ServiceOrder;
@@ -177,6 +177,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             <input
               type="text"
               required
+              maxLength={80}
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Nome do cliente"
@@ -189,8 +190,12 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             </label>
             <input
               type="tel"
+              inputMode="numeric"
+              maxLength={15}
               value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
+              onChange={(e) =>
+                setCustomerPhone(formatPhoneInput(e.target.value))
+              }
               placeholder="(11) 99999-9999"
               className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
             />
@@ -205,6 +210,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             <input
               type="text"
               required
+              maxLength={100}
               value={itemTitle}
               onChange={(e) => setItemTitle(e.target.value)}
               placeholder="Ex: iPhone 13, Notebook Dell, Ar-condicionado..."
@@ -219,6 +225,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             <textarea
               required
               rows={2}
+              maxLength={500}
               value={reportedIssue}
               onChange={(e) => setReportedIssue(e.target.value)}
               placeholder="O que precisa ser feito?"
@@ -248,6 +255,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               >
                 <input
                   type="text"
+                  maxLength={100}
                   value={item.description}
                   onChange={(e) =>
                     updateItem(item.id, { description: e.target.value })
@@ -316,6 +324,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                 </label>
                 <input
                   type="text"
+                  maxLength={160}
                   value={itemDetails}
                   onChange={(e) => setItemDetails(e.target.value)}
                   placeholder="Cor, série, placa, acessórios..."
@@ -349,6 +358,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               </label>
               <textarea
                 rows={2}
+                maxLength={500}
                 value={technicalNotes}
                 onChange={(e) => setTechnicalNotes(e.target.value)}
                 placeholder="Resumo do que será ou foi executado"
