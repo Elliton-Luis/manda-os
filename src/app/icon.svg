@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#201D1E"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" stroke="#F4F7FC" stroke-opacity="0.14" stroke-width="1.5"/>
+  <!-- Documento minimalista + seta de envio (manda + OS) -->
+  <path
+    d="M17 20C17 17.7909 18.7909 16 21 16H36.5L47 26.5V44C47 46.2091 45.2091 48 43 48H21C18.7909 48 17 46.2091 17 44V20Z"
+    stroke="#F4F7FC"
+    stroke-width="2.6"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M36 16V25C36 26.1046 36.8954 27 38 27H47"
+    stroke="#F4F7FC"
+    stroke-opacity="0.55"
+    stroke-width="2.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Seta diagonal de envio -->
+  <path
+    d="M25 39L37 29M37 29H29.5M37 29V36.5"
+    stroke="#F4F7FC"
+    stroke-width="2.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

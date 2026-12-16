@@ -38,6 +38,7 @@ import {
   fetchSharedOrder,
   SharedOrderRecord,
 } from "@/lib/share";
+import { BrandLogo } from "@/components/BrandLogo";
 
 function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -580,6 +581,17 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             )}
           </div>
         </article>
+
+        {/* Assinatura discreta da plataforma */}
+        <div className="no-print mt-5 flex items-center justify-center">
+          <Link
+            href="/"
+            className="group inline-flex items-center gap-1.5 text-[11px] text-[#858081] transition hover:text-[#1b191a]"
+          >
+            <span>Enviado com</span>
+            <BrandLogo size="sm" showWordmark className="scale-90 origin-left" />
+          </Link>
+        </div>
       </main>
     </div>
   );

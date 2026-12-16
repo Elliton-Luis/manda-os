@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { OSProvider } from "@/context/OSContext";
@@ -13,10 +13,26 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#eef2f7",
+};
+
 export const metadata: Metadata = {
-  title: "mandaOS — Ordens de Serviço Simplificadas",
+  applicationName: "mandaOS",
+  title: {
+    default: "mandaOS — Ordens de Serviço Simplificadas",
+    template: "%s · mandaOS",
+  },
   description:
     "Crie ordens de serviço em segundos e mande o comprovante direto no WhatsApp do seu cliente.",
+  openGraph: {
+    title: "mandaOS — Ordens de Serviço Simplificadas",
+    description:
+      "Comprovantes de ordem de serviço simples, bonitos e enviados direto no WhatsApp.",
+    siteName: "mandaOS",
+    locale: "pt_BR",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

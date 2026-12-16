@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" fill="none">
+  <rect x="4" y="4" width="48" height="48" rx="11" fill="#201D1E"/>
+  <rect x="4.6" y="4.6" width="46.8" height="46.8" rx="10.4" stroke="#F4F7FC" stroke-opacity="0.14" stroke-width="1.2"/>
+  <path
+    d="M17 16.5C17 14.8431 18.3431 13.5 20 13.5H31.5L39 21V39.5C39 41.1569 37.6569 42.5 36 42.5H20C18.3431 42.5 17 41.1569 17 39.5V16.5Z"
+    stroke="#F4F7FC"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M31 13.5V20C31 20.8284 31.6716 21.5 32.5 21.5H39"
+    stroke="#F4F7FC"
+    stroke-opacity="0.55"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M23 35L32 27.5M32 27.5H26.5M32 27.5V33"
+    stroke="#F4F7FC"
+    stroke-width="2.3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <text x="64" y="36" fill="#1B191A" font-family="system-ui, -apple-system, sans-serif" font-size="25" font-weight="500" letter-spacing="-0.6">manda<tspan font-weight="700">OS</tspan></text>
+</svg>
