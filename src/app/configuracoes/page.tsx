@@ -2,29 +2,28 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, RotateCcw, Store } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, RotateCcw } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
-import { ACCENT_THEMES, AccentColorKey, ShopProfile } from "@/types/os";
+import { ShopProfile } from "@/types/os";
 
 export default function ConfiguracoesPage() {
   const { shop, updateShop, resetDemoData } = useOS();
   const [form, setForm] = useState<ShopProfile>(shop);
   const [saved, setSaved] = useState(false);
-
-  const theme = ACCENT_THEMES[form.accentColor] || ACCENT_THEMES.blue;
+  const [showMore, setShowMore] = useState(false);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     updateShop(form);
     setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    setTimeout(() => setSaved(false), 2200);
   }
 
   function handleReset() {
     if (
       window.confirm(
-        "Deseja restaurar os dados de demonstração? Suas OS atuais serão substituídas pelos exemplos."
+        "Restaurar os dados de exemplo? Suas ordens atuais serão substituídas."
       )
     ) {
       resetDemoData();
@@ -33,62 +32,29 @@ export default function ConfiguracoesPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-6 sm:px-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Voltar para o painel
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Voltar
         </Link>
 
-        <div className="mt-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Dados da Minha Loja
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Essas informações aparecem no cabeçalho e rodapé das ordens de
-              serviço enviadas aos clientes.
-            </p>
-          </div>
-        </div>
+        <h1 className="mt-3 px-1 text-2xl font-semibold tracking-tight text-[#1e1819]">
+          Minha loja
+        </h1>
+        <p className="mt-1 px-1 text-sm text-[#625658]">
+          Dados que aparecem no comprovante enviado ao cliente.
+        </p>
 
-        {/* Preview do cabeçalho da OS */}
-        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <div className={`${theme.headerBg} px-5 py-4 text-white`}>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-white/80">
-                  Prévia do cabeçalho da OS
-                </p>
-                <p className="mt-0.5 text-lg font-bold">
-                  {form.name || "Nome da sua loja"}
-                </p>
-                <p className="text-xs text-white/90">
-                  {form.tagline || "Descrição curta dos serviços"}
-                </p>
-              </div>
-              <Store className="h-8 w-8 text-white/80 shrink-0" />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 bg-slate-50 px-5 py-2.5 text-xs text-slate-600">
-            {form.phone && <span>WhatsApp: {form.phone}</span>}
-            {form.address && <span>{form.address}</span>}
-            {form.document && <span>CPF/CNPJ: {form.document}</span>}
-          </div>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="mt-5 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <section className="glass-card space-y-4 rounded-3xl p-5 sm:p-6">
+            <div>
+              <label className="block text-xs font-medium text-[#625658]">
                 Nome do estabelecimento *
               </label>
               <input
@@ -96,141 +62,129 @@ export default function ConfiguracoesPage() {
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700">
-                Subtítulo / especialidade
-              </label>
-              <input
-                type="text"
-                value={form.tagline}
-                onChange={(e) => setForm({ ...form, tagline: e.target.value })}
-                placeholder="Ex: Assistência Técnica de Celulares e Notebooks"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-              />
-            </div>
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-[#625658]">
+                  WhatsApp
+                </label>
+                <input
+                  type="text"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  placeholder="(11) 99999-9999"
+                  className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                />
+              </div>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700">
-                WhatsApp / Telefone
-              </label>
-              <input
-                type="text"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="(11) 99999-9999"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700">
-                CPF ou CNPJ (opcional)
-              </label>
-              <input
-                type="text"
-                value={form.document}
-                onChange={(e) => setForm({ ...form, document: e.target.value })}
-                placeholder="00.000.000/0001-00"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700">
-                Endereço
-              </label>
-              <input
-                type="text"
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="Rua, número - Bairro"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700">
-                Garantia padrão (dias)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={form.defaultWarrantyDays}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    defaultWarrantyDays: Number(e.target.value) || 0,
-                  })
-                }
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-700">
-                Cor da marca
-              </label>
-              <div className="mt-2 flex items-center gap-2.5">
-                {(Object.keys(ACCENT_THEMES) as AccentColorKey[]).map((key) => {
-                  const item = ACCENT_THEMES[key];
-                  const selected = form.accentColor === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setForm({ ...form, accentColor: key })}
-                      title={item.name}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full ${item.swatch} text-white transition ${
-                        selected
-                          ? "ring-2 ring-slate-900 ring-offset-2"
-                          : "opacity-80 hover:opacity-100"
-                      }`}
-                    >
-                      {selected && <Check className="h-4 w-4" />}
-                    </button>
-                  );
-                })}
+              <div>
+                <label className="block text-xs font-medium text-[#625658]">
+                  Endereço
+                </label>
+                <input
+                  type="text"
+                  value={form.address}
+                  onChange={(e) =>
+                    setForm({ ...form, address: e.target.value })
+                  }
+                  placeholder="Rua, número - Bairro"
+                  className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                />
               </div>
             </div>
+          </section>
 
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700">
-                Termos e condições de garantia
-              </label>
-              <textarea
-                rows={3}
-                value={form.terms}
-                onChange={(e) => setForm({ ...form, terms: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+          {/* Opções secundárias escondidas por padrão */}
+          <section className="glass-panel rounded-3xl">
+            <button
+              type="button"
+              onClick={() => setShowMore((v) => !v)}
+              className="flex w-full items-center justify-between px-5 py-4 text-left text-xs font-medium text-[#625658] transition hover:text-[#1e1819]"
+            >
+              <span>Mais detalhes (CPF/CNPJ, garantia padrão, termos)</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${
+                  showMore ? "rotate-180" : ""
+                }`}
               />
-            </div>
-          </div>
+            </button>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            {showMore && (
+              <div className="space-y-4 border-t border-[#1e1819]/[0.06] px-5 pb-5 pt-4">
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-[#625658]">
+                      CPF ou CNPJ
+                    </label>
+                    <input
+                      type="text"
+                      value={form.document}
+                      onChange={(e) =>
+                        setForm({ ...form, document: e.target.value })
+                      }
+                      className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#625658]">
+                      Garantia padrão (dias)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={form.defaultWarrantyDays}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          defaultWarrantyDays: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#625658]">
+                    Termos de garantia
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.terms}
+                    onChange={(e) =>
+                      setForm({ ...form, terms: e.target.value })
+                    }
+                    className="glass-input mt-1.5 w-full rounded-2xl px-4 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          <div className="flex items-center justify-between gap-3 pt-2">
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-[#8c7f81] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Restaurar dados de exemplo
+              Restaurar exemplos
             </button>
 
             <button
               type="submit"
-              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition ${theme.primaryBtn}`}
+              className="btn-ink inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-semibold"
             >
               {saved ? (
                 <>
                   <Check className="h-4 w-4" />
-                  Salvo com sucesso!
+                  Salvo
                 </>
               ) : (
-                "Salvar alterações"
+                "Salvar"
               )}
             </button>
           </div>

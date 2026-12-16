@@ -59,43 +59,48 @@ export const ORDER_STATUS_META: Record<
   orcamento: {
     label: "Aguardando aprovação",
     shortLabel: "Orçamento",
-    badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-    dotClass: "bg-amber-500",
+    badgeClass:
+      "bg-[#1e1819]/[0.05] text-[#4a3f41] ring-1 ring-[#1e1819]/[0.10]",
+    dotClass: "bg-[#8c7f81]",
     stepIndex: 0,
   },
   aprovada: {
     label: "Aprovada",
     shortLabel: "Aprovada",
-    badgeClass: "bg-sky-50 text-sky-800 ring-1 ring-sky-200",
-    dotClass: "bg-sky-500",
+    badgeClass:
+      "bg-[#1e1819]/[0.08] text-[#2a2224] ring-1 ring-[#1e1819]/[0.12]",
+    dotClass: "bg-[#5a4e50]",
     stepIndex: 1,
   },
   em_andamento: {
     label: "Em andamento",
     shortLabel: "Em andamento",
-    badgeClass: "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200",
-    dotClass: "bg-indigo-500",
+    badgeClass:
+      "bg-[#1e1819]/[0.11] text-[#1e1819] ring-1 ring-[#1e1819]/[0.15]",
+    dotClass: "bg-[#231b1d]",
     stepIndex: 2,
   },
   pronta: {
     label: "Pronta para retirada",
     shortLabel: "Pronta",
-    badgeClass: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200",
-    dotClass: "bg-emerald-500",
+    badgeClass: "bg-[#231b1d] text-[#f4f7fc] ring-1 ring-[#231b1d]",
+    dotClass: "bg-[#f4f7fc]",
     stepIndex: 3,
   },
   entregue: {
     label: "Entregue",
     shortLabel: "Entregue",
-    badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-slate-200",
-    dotClass: "bg-slate-500",
+    badgeClass:
+      "bg-[#f4f7fc]/80 text-[#6e6264] ring-1 ring-[#1e1819]/[0.08]",
+    dotClass: "bg-[#a39698]",
     stepIndex: 4,
   },
   cancelada: {
     label: "Cancelada",
     shortLabel: "Cancelada",
-    badgeClass: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
-    dotClass: "bg-rose-500",
+    badgeClass:
+      "bg-[#1e1819]/[0.04] text-[#8c7f81] line-through ring-1 ring-[#1e1819]/[0.07]",
+    dotClass: "bg-[#b0a5a7]",
     stepIndex: -1,
   },
 };
@@ -107,56 +112,3 @@ export const PROGRESS_STEPS: OrderStatus[] = [
   "pronta",
   "entregue",
 ];
-
-export const ACCENT_THEMES: Record<
-  AccentColorKey,
-  {
-    name: string;
-    headerBg: string;
-    primaryBtn: string;
-    swatch: string;
-    lightBg: string;
-    textAccent: string;
-  }
-> = {
-  blue: {
-    name: "Azul",
-    headerBg: "bg-blue-600",
-    primaryBtn: "bg-blue-600 hover:bg-blue-700 text-white",
-    swatch: "bg-blue-600",
-    lightBg: "bg-blue-50",
-    textAccent: "text-blue-600",
-  },
-  emerald: {
-    name: "Verde",
-    headerBg: "bg-emerald-600",
-    primaryBtn: "bg-emerald-600 hover:bg-emerald-700 text-white",
-    swatch: "bg-emerald-600",
-    lightBg: "bg-emerald-50",
-    textAccent: "text-emerald-600",
-  },
-  indigo: {
-    name: "Índigo",
-    headerBg: "bg-indigo-600",
-    primaryBtn: "bg-indigo-600 hover:bg-indigo-700 text-white",
-    swatch: "bg-indigo-600",
-    lightBg: "bg-indigo-50",
-    textAccent: "text-indigo-600",
-  },
-  amber: {
-    name: "Âmbar",
-    headerBg: "bg-amber-600",
-    primaryBtn: "bg-amber-600 hover:bg-amber-700 text-white",
-    swatch: "bg-amber-600",
-    lightBg: "bg-amber-50",
-    textAccent: "text-amber-700",
-  },
-  slate: {
-    name: "Grafite",
-    headerBg: "bg-slate-900",
-    primaryBtn: "bg-slate-900 hover:bg-slate-800 text-white",
-    swatch: "bg-slate-900",
-    lightBg: "bg-slate-100",
-    textAccent: "text-slate-900",
-  },
-};

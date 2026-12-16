@@ -13,23 +13,23 @@ function EditarOSContent({ params }: { params: Promise<{ id: string }> }) {
 
   if (!hydrated) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-        Carregando ordem de serviço...
+      <div className="glass-card rounded-3xl p-8 text-center text-sm text-[#625658]">
+        Carregando...
       </div>
     );
   }
 
   if (!order) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-        <p className="text-base font-semibold text-slate-900">
+      <div className="glass-card rounded-3xl p-8 text-center">
+        <p className="text-sm font-semibold text-[#1e1819]">
           Ordem de serviço não encontrada
         </p>
         <Link
           href="/"
-          className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+          className="btn-ink mt-4 inline-block rounded-full px-4 py-2 text-xs font-semibold"
         >
-          Voltar para o painel
+          Voltar
         </Link>
       </div>
     );
@@ -44,13 +44,13 @@ export default function EditarOSPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-6 sm:px-6">
         <Suspense
           fallback={
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-              Carregando ordem de serviço...
+            <div className="glass-card rounded-3xl p-8 text-center text-sm text-[#625658]">
+              Carregando...
             </div>
           }
         >
