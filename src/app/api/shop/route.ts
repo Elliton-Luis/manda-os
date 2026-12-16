@@ -1,34 +1,54 @@
 import { NextResponse } from "next/server";
 import { ensureSchema, rowToShop } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/kv";
 import { deleteFromR2ByUrl } from "@/lib/r2";
+import {
+  isSameOriginRequest,
+  readJsonWithLimit,
+  sanitizeMediaUrl,
+} from "@/lib/security";
 
 function clampStr(val: unknown, max: number): string {
   if (typeof val !== "string") return "";
   return val.trim().slice(0, max);
 }
 
-function sanitizeImageUrl(val: unknown): string | null {
-  if (typeof val !== "string") return null;
-  const trimmed = val.trim();
-  if (!trimmed) return null;
-  if (
-    (trimmed.startsWith("https://") && trimmed.length <= 500) ||
-    (trimmed.startsWith("data:image/") && trimmed.length <= 250000)
-  ) {
-    return trimmed;
-  }
-  return null;
-}
-
 export async function PUT(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+
   const auth = await getAuthenticatedContext();
   if (!auth) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`shop-put:${ip}`, 40, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas alterações em sequência. Aguarde um momento." },
+      { status: 429 }
+    );
+  }
+
+  if (!auth.user.isDemo && auth.shop.planStatus === "paused") {
+    return NextResponse.json(
+      {
+        error: "Conta pausada no momento. Fale com o suporte para reativar.",
+      },
+      { status: 402 }
+    );
+  }
+
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const parsed = await readJsonWithLimit<Record<string, unknown>>(
+      request,
+      350 * 1024
+    );
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const body = parsed.data || {};
     const name = clampStr(body.name, 80);
     if (!name) {
       return NextResponse.json(
@@ -56,7 +76,7 @@ export async function PUT(request: Request) {
     if (body.cardRates && typeof body.cardRates === "object") {
       for (const [k, v] of Object.entries(
         body.cardRates as Record<string, unknown>
-      )) {
+      ).slice(0, 24)) {
         const inst = Number(k);
         const pct = Number(v);
         if (
@@ -71,7 +91,7 @@ export async function PUT(request: Request) {
         }
       }
     }
-    const logoUrl = sanitizeImageUrl(body.logoUrl);
+    const logoUrl = sanitizeMediaUrl(body.logoUrl, auth.shop.id, 250000);
 
     const db = await ensureSchema();
     const nowIso = new Date().toISOString();

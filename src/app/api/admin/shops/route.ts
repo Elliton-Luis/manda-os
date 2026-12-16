@@ -8,8 +8,17 @@ import {
   pingTurso,
   setDemoEnabled,
 } from "@/lib/db";
-import { pingRedis } from "@/lib/kv";
+import { deleteSharedOrder, pingRedis } from "@/lib/kv";
 import { getR2Status } from "@/lib/r2";
+import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
+
+const VALID_ADMIN_ACTIONS = new Set([
+  "add_30d",
+  "pause",
+  "activate",
+  "toggle_demo",
+  "delete_demo",
+]);
 
 export async function GET() {
   await connection();
@@ -87,6 +96,10 @@ export async function GET() {
 export async function PATCH(request: Request) {
   await connection();
 
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
@@ -99,11 +112,17 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
+    const parsed = await readJsonWithLimit<{
       shopId?: string;
-      action?: "add_30d" | "pause" | "activate" | "toggle_demo" | "delete_demo";
+      action?: string;
       enabled?: boolean;
-    };
+    }>(request, 16 * 1024);
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const body = parsed.data || {};
+
+    if (!body.action || !VALID_ADMIN_ACTIONS.has(body.action)) {
+      return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
+    }
 
     if (body.action === "toggle_demo") {
       await setDemoEnabled(Boolean(body.enabled));
@@ -114,6 +133,19 @@ export async function PATCH(request: Request) {
     if (body.action === "delete_demo") {
       const db = await ensureSchema();
       await setDemoEnabled(false);
+
+      const demoCodesRes = await db.execute({
+        sql: `
+          SELECT share_code FROM service_orders
+          WHERE shop_id IN (
+            SELECT s.id FROM shops s
+            INNER JOIN users u ON u.id = s.user_id
+            WHERE u.email = 'demo@mandaos.com.br'
+          )
+        `,
+        args: [],
+      });
+
       await db.execute({
         sql: `
           DELETE FROM service_orders
@@ -137,13 +169,21 @@ export async function PATCH(request: Request) {
         sql: "DELETE FROM users WHERE email = 'demo@mandaos.com.br'",
         args: [],
       });
+
+      const demoCodes = demoCodesRes.rows
+        .map((r) => (r.share_code ? String(r.share_code) : null))
+        .filter((c): c is string => Boolean(c));
+      if (demoCodes.length > 0) {
+        await Promise.allSettled(demoCodes.map((c) => deleteSharedOrder(c)));
+      }
+
       return NextResponse.json({ ok: true });
     }
 
-    const shopId = (body.shopId || "").trim();
+    const shopId = typeof body.shopId === "string" ? body.shopId.trim() : "";
     const action = body.action;
 
-    if (!shopId || !action) {
+    if (!shopId) {
       return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
     }
 

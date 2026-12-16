@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { ensureSchema, isTursoConfigured } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
+import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
+
+const RESERVED_EMAILS = new Set(["demo@mandaos.com.br"]);
 
 export async function POST(request: Request) {
   if (!isTursoConfigured()) {
@@ -10,6 +13,10 @@ export async function POST(request: Request) {
       { error: "Banco Turso ainda não configurado." },
       { status: 503 }
     );
+  }
+
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem inválida." }, { status: 403 });
   }
 
   try {
@@ -22,24 +29,41 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
-      email?: string;
-      password?: string;
-      shopName?: string;
-      ownerName?: string;
-    };
+    const parsed = await readJsonWithLimit<{
+      email?: unknown;
+      password?: unknown;
+      shopName?: unknown;
+      ownerName?: unknown;
+    }>(request, 16 * 1024);
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const body = parsed.data!;
 
-    const email = (body.email || "").trim().toLowerCase();
-    const password = body.password || "";
-    const shopName = (body.shopName || "").trim().slice(0, 80);
-    const ownerName = (body.ownerName || "").trim().slice(0, 60);
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    const shopName =
+      typeof body.shopName === "string" ? body.shopName.trim().slice(0, 80) : "";
+    const ownerName =
+      typeof body.ownerName === "string"
+        ? body.ownerName.trim().slice(0, 60)
+        : "";
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (
+      !email ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
       return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
     }
-    if (password.length < 6 || password.length > 100) {
+    if (RESERVED_EMAILS.has(email)) {
       return NextResponse.json(
-        { error: "A senha deve ter pelo menos 6 caracteres." },
+        { error: "Este e-mail é reservado pelo sistema." },
+        { status: 403 }
+      );
+    }
+    if (password.trim().length < 6 || password.length > 100) {
+      return NextResponse.json(
+        { error: "A senha deve ter entre 6 e 100 caracteres." },
         { status: 400 }
       );
     }
@@ -67,32 +91,40 @@ export async function POST(request: Request) {
     const nowIso = new Date().toISOString();
     const passwordHash = hashPassword(password);
     const initialTechs = ownerName ? [ownerName] : [];
+    const trialEnd = new Date(
+      Date.now() + 7 * 24 * 60 * 60 * 1000
+    ).toISOString();
 
-    await db.execute({
-      sql: "INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
-      args: [userId, email, passwordHash, nowIso],
-    });
+    const tx = await db.transaction("write");
+    try {
+      await tx.execute({
+        sql: "INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+        args: [userId, email, passwordHash, nowIso],
+      });
 
-    const trialEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-    await db.execute({
-      sql: `
-        INSERT INTO shops (
-          id, user_id, name, tagline, phone, address, document,
-          default_warranty_days, terms, technicians_json, plan_status,
-          paid_until, next_order_number, updated_at
-        ) VALUES (?, ?, ?, '', '', '', '', 90, ?, ?, 'trial', ?, 1001, ?)
-      `,
-      args: [
-        shopId,
-        userId,
-        shopName,
-        "Garantia válida para o serviço executado e peças substituídas.",
-        JSON.stringify(initialTechs),
-        trialEnd,
-        nowIso,
-      ],
-    });
+      await tx.execute({
+        sql: `
+          INSERT INTO shops (
+            id, user_id, name, tagline, phone, address, document,
+            default_warranty_days, terms, technicians_json, plan_status,
+            paid_until, next_order_number, updated_at
+          ) VALUES (?, ?, ?, '', '', '', '', 90, ?, ?, 'trial', ?, 1001, ?)
+        `,
+        args: [
+          shopId,
+          userId,
+          shopName,
+          "Garantia válida para o serviço executado e peças substituídas.",
+          JSON.stringify(initialTechs),
+          trialEnd,
+          nowIso,
+        ],
+      });
+      await tx.commit();
+    } catch (err) {
+      await tx.rollback();
+      throw err;
+    }
 
     await createSession(userId);
 

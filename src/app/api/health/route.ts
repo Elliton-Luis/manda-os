@@ -1,7 +1,11 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import { pingRedis } from "@/lib/kv";
+import {
+  checkRateLimit,
+  getClientIp,
+  pingRedis,
+  timingSafeSecretCompare,
+} from "@/lib/kv";
 import { pingTurso } from "@/lib/db";
 import { getR2Status } from "@/lib/r2";
 
@@ -10,26 +14,22 @@ function isAuthorized(request: Request): boolean {
     process.env.HEALTH_SECRET || process.env.WARRANTY_SIGNING_SECRET || "";
   if (!expected) return false;
 
-  const url = new URL(request.url);
-  const provided =
-    request.headers.get("x-health-secret") ||
-    url.searchParams.get("secret") ||
-    "";
-
-  if (!provided) return false;
-
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  // Aceita apenas via header (nunca via query string, que vaza em logs/Referer)
+  const provided = request.headers.get("x-health-secret") || "";
+  return timingSafeSecretCompare(provided, expected);
 }
 
 export async function GET(request: Request) {
   await connection();
 
-  // Público: não vaza detalhes de infraestrutura nem consome cota de Redis/Turso
   if (!isAuthorized(request)) {
     return NextResponse.json({ ok: true });
+  }
+
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`health:${ip}`, 20, 60);
+  if (!allowed) {
+    return NextResponse.json({ error: "Rate limit." }, { status: 429 });
   }
 
   const [redis, turso] = await Promise.all([pingRedis(), pingTurso()]);
@@ -41,7 +41,6 @@ export async function GET(request: Request) {
       ok,
       redis: {
         configured: redis.configured,
-        source: redis.source,
         pingOk: redis.pingOk,
       },
       turso: {

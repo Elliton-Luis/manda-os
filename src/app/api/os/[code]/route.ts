@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
   checkRateLimit,
@@ -45,11 +46,11 @@ async function loadFromTursoByCode(
         terms: shop.terms,
         logoUrl: shop.logoUrl,
       },
-      ownerTokenHash: hashToken(shopId),
+      // Token aleatório nunca exposto ao cliente (impede mutação externa do cache)
+      ownerTokenHash: hashToken(crypto.randomBytes(32).toString("hex")),
       updatedAt: order.updatedAt,
     };
 
-    // Reaquece o cache do Redis
     void saveSharedOrder(code, record).catch(() => {});
     return record;
   } catch {
@@ -76,10 +77,7 @@ export async function GET(
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 
-    // 1. Tenta cache ultrarrápido no Redis
     let record = await getSharedOrder(code);
-
-    // 2. Fallback para fonte oficial permanente no Turso
     if (!record) {
       record = await loadFromTursoByCode(code);
     }
@@ -120,7 +118,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 
-    const body = (await request.json()) as { action?: string };
+    const body = (await request.json().catch(() => ({}))) as { action?: string };
     if (body.action !== "approve") {
       return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
     }
@@ -145,6 +143,22 @@ export async function PATCH(
     }
 
     const nowIso = new Date().toISOString();
+
+    // Atualiza primeiro no Turso (fonte oficial) e só atualiza Redis se confirmar rowsAffected > 0
+    if (isTursoConfigured()) {
+      const db = await ensureSchema();
+      const result = await db.execute({
+        sql: "UPDATE service_orders SET status = 'aprovada', updated_at = ? WHERE share_code = ? AND status = 'orcamento'",
+        args: [nowIso, code.toLowerCase()],
+      });
+      if ((result.rowsAffected ?? 0) === 0) {
+        return NextResponse.json(
+          { error: "Esta ordem não está mais aguardando aprovação." },
+          { status: 409 }
+        );
+      }
+    }
+
     const updated: StoredShareRecord = {
       ...existing,
       order: {
@@ -155,20 +169,6 @@ export async function PATCH(
       updatedAt: nowIso,
     };
 
-    // Atualiza no Turso (fonte oficial) se configurado
-    if (isTursoConfigured()) {
-      try {
-        const db = await ensureSchema();
-        await db.execute({
-          sql: "UPDATE service_orders SET status = 'aprovada', updated_at = ? WHERE share_code = ? AND status = 'orcamento'",
-          args: [nowIso, code.toLowerCase()],
-        });
-      } catch (err) {
-        console.error("Turso approve update error:", err);
-      }
-    }
-
-    // Atualiza no cache Redis
     await saveSharedOrder(code, updated);
     return NextResponse.json(toPublicRecord(updated));
   } catch (error) {

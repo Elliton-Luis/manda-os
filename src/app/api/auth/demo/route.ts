@@ -4,6 +4,7 @@ import { ensureSchema, getDemoEnabled, isTursoConfigured } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 import {
   checkRateLimit,
+  deleteSharedOrder,
   generateSecureCode,
   getClientIp,
   hashToken,
@@ -17,7 +18,7 @@ import { ServiceOrder } from "@/types/os";
 export const DEMO_EMAIL = "demo@mandaos.com.br";
 
 function resolveNiche(raw?: string): DemoNicheKey {
-  if (raw && raw in DEMO_NICHES) {
+  if (raw && Object.hasOwn(DEMO_NICHES, raw)) {
     return raw as DemoNicheKey;
   }
   return "moveis";
@@ -55,7 +56,17 @@ async function replaceDemoData(
     ],
   });
 
-  // Limpa todas as OS antigas da conta demo
+  // Limpa chaves antigas do Redis e OS antigas da conta demo
+  const oldCodesRes = await db.execute({
+    sql: "SELECT share_code FROM service_orders WHERE shop_id = ?",
+    args: [shopId],
+  });
+  for (const row of oldCodesRes.rows) {
+    if (row.share_code) {
+      await deleteSharedOrder(String(row.share_code));
+    }
+  }
+
   await db.execute({
     sql: "DELETE FROM service_orders WHERE shop_id = ?",
     args: [shopId],
@@ -64,7 +75,7 @@ async function replaceDemoData(
   // Insere as 4 OS novas do ramo escolhido com selo HMAC + cache Redis
   for (const item of seed.orders) {
     const id = crypto.randomUUID();
-    const shareCode = generateSecureCode(10);
+    const shareCode = generateSecureCode(12);
 
     const orderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       ...item,
@@ -125,7 +136,7 @@ async function replaceDemoData(
         document: seed.shop.document,
         terms: seed.shop.terms,
       },
-      ownerTokenHash: hashToken(userId),
+      ownerTokenHash: hashToken(crypto.randomBytes(32).toString("hex")),
       updatedAt: nowIso,
     }).catch(() => {});
   }

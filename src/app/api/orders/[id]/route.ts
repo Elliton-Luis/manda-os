@@ -1,10 +1,22 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { ensureSchema, rowToOrder } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
-import { hashToken, saveSharedOrder } from "@/lib/kv";
+import {
+  checkRateLimit,
+  deleteSharedOrder,
+  getClientIp,
+  hashToken,
+  saveSharedOrder,
+} from "@/lib/kv";
 import { createWarrantySeal } from "@/lib/warranty";
 import { encryptPii } from "@/lib/crypto";
 import { deleteFromR2ByUrl } from "@/lib/r2";
+import {
+  isSameOriginRequest,
+  readJsonWithLimit,
+  sanitizePhotosArray,
+} from "@/lib/security";
 import { ORDER_STATUS_META, OrderItem, OrderStatus, ServiceOrder } from "@/types/os";
 
 const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
@@ -36,29 +48,45 @@ function sanitizeItems(raw: unknown): OrderItem[] {
   });
 }
 
-function sanitizePhotos(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((v): v is string => typeof v === "string")
-    .map((v) => v.trim())
-    .filter(
-      (v) =>
-        (v.startsWith("https://") && v.length <= 500) ||
-        (v.startsWith("data:image/") && v.length <= 250000)
-    )
-    .slice(0, 3);
-}
-
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+
   const auth = await getAuthenticatedContext();
   if (!auth) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`orders-patch:${ip}`, 90, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas atualizações em sequência. Aguarde um momento." },
+      { status: 429 }
+    );
+  }
+
+  if (!auth.user.isDemo && auth.shop.planStatus === "paused") {
+    return NextResponse.json(
+      {
+        error: "Conta pausada no momento. Fale com o suporte para reativar.",
+      },
+      { status: 402 }
+    );
+  }
+
   try {
+    const parsed = await readJsonWithLimit<Record<string, unknown>>(
+      request,
+      900 * 1024
+    );
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const body = parsed.data || {};
+
     const { id } = await context.params;
     const db = await ensureSchema();
 
@@ -77,7 +105,6 @@ export async function PATCH(
     const current = rowToOrder(
       existingRes.rows[0] as unknown as Record<string, unknown>
     );
-    const body = (await request.json()) as Record<string, unknown>;
     const nowIso = new Date().toISOString();
 
     const nextStatus: OrderStatus =
@@ -157,7 +184,7 @@ export async function PATCH(
           : current.estimatedDelivery,
       photos:
         body.photos !== undefined
-          ? sanitizePhotos(body.photos)
+          ? sanitizePhotosArray(body.photos, auth.shop.id)
           : current.photos,
     };
 
@@ -206,19 +233,23 @@ export async function PATCH(
     });
 
     if (updatedOrder.shareCode) {
-      void saveSharedOrder(updatedOrder.shareCode, {
-        order: updatedOrder,
-        shop: {
-          name: auth.shop.name,
-          phone: auth.shop.phone,
-          address: auth.shop.address,
-          document: auth.shop.document,
-          terms: auth.shop.terms,
-          logoUrl: auth.shop.logoUrl,
-        },
-        ownerTokenHash: hashToken(auth.user.id),
-        updatedAt: nowIso,
-      }).catch(() => {});
+      try {
+        await saveSharedOrder(updatedOrder.shareCode, {
+          order: updatedOrder,
+          shop: {
+            name: auth.shop.name,
+            phone: auth.shop.phone,
+            address: auth.shop.address,
+            document: auth.shop.document,
+            terms: auth.shop.terms,
+            logoUrl: auth.shop.logoUrl,
+          },
+          ownerTokenHash: hashToken(crypto.randomBytes(32).toString("hex")),
+          updatedAt: nowIso,
+        });
+      } catch {
+        // Redis opcional
+      }
     }
 
     // Deleta do R2 qualquer foto que foi removida/trocada nesta edição
@@ -240,12 +271,34 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+
   const auth = await getAuthenticatedContext();
   if (!auth) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`orders-delete:${ip}`, 60, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas exclusões em sequência. Aguarde um momento." },
+      { status: 429 }
+    );
+  }
+
+  if (!auth.user.isDemo && auth.shop.planStatus === "paused") {
+    return NextResponse.json(
+      {
+        error: "Conta pausada no momento. Fale com o suporte para reativar.",
+      },
+      { status: 402 }
+    );
   }
 
   try {
@@ -253,25 +306,45 @@ export async function DELETE(
     const db = await ensureSchema();
 
     const existingRes = await db.execute({
-      sql: "SELECT photos_json FROM service_orders WHERE id = ? AND shop_id = ? LIMIT 1",
+      sql: "SELECT share_code, photos_json FROM service_orders WHERE id = ? AND shop_id = ? LIMIT 1",
       args: [id, auth.shop.id],
     });
 
-    await db.execute({
+    const deleteRes = await db.execute({
       sql: "DELETE FROM service_orders WHERE id = ? AND shop_id = ?",
       args: [id, auth.shop.id],
     });
 
-    if (existingRes.rows.length > 0 && existingRes.rows[0].photos_json) {
-      try {
-        const oldPhotos = JSON.parse(
-          String(existingRes.rows[0].photos_json)
-        ) as string[];
-        for (const photo of oldPhotos) {
-          void deleteFromR2ByUrl(photo, auth.shop.id);
+    if (deleteRes.rowsAffected === 0) {
+      return NextResponse.json(
+        { error: "Ordem não encontrada." },
+        { status: 404 }
+      );
+    }
+
+    if (existingRes.rows.length > 0) {
+      const shareCode = existingRes.rows[0].share_code
+        ? String(existingRes.rows[0].share_code)
+        : null;
+      if (shareCode) {
+        try {
+          await deleteSharedOrder(shareCode);
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
+      }
+
+      if (existingRes.rows[0].photos_json) {
+        try {
+          const oldPhotos = JSON.parse(
+            String(existingRes.rows[0].photos_json)
+          ) as string[];
+          for (const photo of oldPhotos) {
+            void deleteFromR2ByUrl(photo, auth.shop.id);
+          }
+        } catch {
+          // ignore
+        }
       }
     }
 

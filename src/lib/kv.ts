@@ -24,14 +24,14 @@ export interface PublicShareRecord {
 
 const memoryFallback = new Map<string, StoredShareRecord>();
 const memoryRateLimit = new Map<string, { count: number; expiresAt: number }>();
+const MAX_MEMORY_ENTRIES = 5000;
 
 const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 
-export function generateSecureCode(length = 10): string {
-  const bytes = crypto.randomBytes(length);
+export function generateSecureCode(length = 12): string {
   let code = "";
   for (let i = 0; i < length; i++) {
-    code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
   }
   return code;
 }
@@ -42,6 +42,13 @@ export function generateOwnerToken(): string {
 
 export function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export function timingSafeSecretCompare(aStr: string, bStr: string): boolean {
+  if (!aStr || !bStr) return false;
+  const aHash = crypto.createHash("sha256").update(aStr).digest();
+  const bHash = crypto.createHash("sha256").update(bStr).digest();
+  return crypto.timingSafeEqual(aHash, bHash);
 }
 
 export function verifyOwnerToken(
@@ -100,7 +107,6 @@ function getRestConfig(): { url: string; token: string; source: string } | null 
     };
   }
 
-  // Detecta prefixos customizados criados pelo Marketplace da Vercel (ex: MANDAOS_KV_REST_API_URL)
   const envKeys = Object.keys(process.env);
   for (const key of envKeys) {
     if (key.endsWith("_REST_API_URL") || key.endsWith("_REDIS_REST_URL")) {
@@ -118,45 +124,6 @@ function getRestConfig(): { url: string; token: string; source: string } | null 
   }
 
   return null;
-}
-
-export async function pingRedis(): Promise<{
-  configured: boolean;
-  source: string | null;
-  pingOk: boolean;
-  redisEnvKeys: string[];
-  error?: string;
-}> {
-  const redisEnvKeys = Object.keys(process.env).filter((k) =>
-    /REDIS|KV_|UPSTASH/i.test(k)
-  );
-  const cfg = getRestConfig();
-  if (!cfg) {
-    return {
-      configured: false,
-      source: null,
-      pingOk: false,
-      redisEnvKeys,
-    };
-  }
-
-  try {
-    const result = await runRedisCommand(["PING"]);
-    return {
-      configured: true,
-      source: cfg.source,
-      pingOk: result === "PONG",
-      redisEnvKeys,
-    };
-  } catch (err) {
-    return {
-      configured: true,
-      source: cfg.source,
-      pingOk: false,
-      redisEnvKeys,
-      error: err instanceof Error ? err.message : "Erro desconhecido",
-    };
-  }
 }
 
 function keyFor(code: string): string {
@@ -188,12 +155,85 @@ async function runRedisCommand(args: (string | number)[]) {
   return data.result;
 }
 
+export async function pingRedis(): Promise<{
+  configured: boolean;
+  source: string | null;
+  pingOk: boolean;
+  error?: string;
+}> {
+  const cfg = getRestConfig();
+  if (!cfg) {
+    return {
+      configured: false,
+      source: null,
+      pingOk: false,
+    };
+  }
+
+  try {
+    const result = await runRedisCommand(["PING"]);
+    return {
+      configured: true,
+      source: cfg.source,
+      pingOk: result === "PONG",
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      source: cfg.source,
+      pingOk: false,
+      error: err instanceof Error ? err.message : "Erro desconhecido",
+    };
+  }
+}
+
+/**
+ * Prioriza headers da borda confiável (Vercel / Cloudflare) para evitar spoofing de X-Forwarded-For.
+ */
 export function getClientIp(request: Request): string {
+  const vercelIp = request.headers.get("x-vercel-forwarded-for");
+  if (vercelIp) return vercelIp.split(",")[0].trim() || "unknown";
+
+  const cfIp = request.headers.get("cf-connecting-ip");
+  if (cfIp) return cfIp.trim();
+
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) return realIp.trim();
+
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
-    return forwarded.split(",")[0].trim() || "unknown";
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
-  return request.headers.get("x-real-ip") || "unknown";
+  return "unknown";
+}
+
+function checkMemoryRateLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number
+): boolean {
+  const now = Date.now();
+  if (memoryRateLimit.size >= MAX_MEMORY_ENTRIES) {
+    for (const [k, v] of memoryRateLimit.entries()) {
+      if (v.expiresAt <= now) memoryRateLimit.delete(k);
+    }
+    if (memoryRateLimit.size >= MAX_MEMORY_ENTRIES) {
+      memoryRateLimit.clear();
+    }
+  }
+
+  const entry = memoryRateLimit.get(key);
+  if (!entry || entry.expiresAt <= now) {
+    memoryRateLimit.set(key, {
+      count: 1,
+      expiresAt: now + windowSeconds * 1000,
+    });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  return true;
 }
 
 export async function checkRateLimit(
@@ -205,28 +245,20 @@ export async function checkRateLimit(
   const key = `osfacil:rl:${bucket}`;
 
   if (!cfg) {
-    const now = Date.now();
-    const entry = memoryRateLimit.get(key);
-    if (!entry || entry.expiresAt <= now) {
-      memoryRateLimit.set(key, {
-        count: 1,
-        expiresAt: now + windowSeconds * 1000,
-      });
-      return true;
-    }
-    if (entry.count >= limit) return false;
-    entry.count += 1;
-    return true;
+    return checkMemoryRateLimit(key, limit, windowSeconds);
   }
 
   try {
-    const count = Number(await runRedisCommand(["INCR", key]));
-    if (count === 1) {
-      await runRedisCommand(["EXPIRE", key, windowSeconds]);
-    }
+    // Executa INCR + EXPIRE atomicamente via Lua para evitar chaves presas sem TTL
+    const lua =
+      "local c = redis.call('INCR', KEYS[1]); if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end; return c";
+    const count = Number(
+      await runRedisCommand(["EVAL", lua, 1, key, windowSeconds])
+    );
     return count <= limit;
   } catch {
-    return true;
+    // Fallback para limitador em memória (nunca fail-open irrestrito)
+    return checkMemoryRateLimit(key, limit, windowSeconds);
   }
 }
 
@@ -234,7 +266,6 @@ export async function saveSharedOrder(
   code: string,
   record: StoredShareRecord
 ): Promise<{ persistent: boolean }> {
-  // Nunca armazena telefone completo do cliente no cache público Redis
   const safeRecord: StoredShareRecord = {
     ...record,
     order: {
@@ -245,6 +276,9 @@ export async function saveSharedOrder(
 
   const cfg = getRestConfig();
   if (!cfg) {
+    if (memoryFallback.size >= MAX_MEMORY_ENTRIES) {
+      memoryFallback.clear();
+    }
     memoryFallback.set(keyFor(code), safeRecord);
     return { persistent: false };
   }
@@ -274,5 +308,20 @@ export async function getSharedOrder(
     return JSON.parse(raw) as StoredShareRecord;
   } catch {
     return null;
+  }
+}
+
+export async function deleteSharedOrder(code: string): Promise<void> {
+  if (!code) return;
+  const cfg = getRestConfig();
+  if (!cfg) {
+    memoryFallback.delete(keyFor(code));
+    return;
+  }
+
+  try {
+    await runRedisCommand(["DEL", keyFor(code)]);
+  } catch {
+    // ignora erro de rede na limpeza
   }
 }

@@ -10,8 +10,9 @@ export interface AuthenticatedContext {
   user: {
     id: string;
     email: string;
+    isDemo: boolean;
   };
-  shop: ShopProfile & { id: string };
+  shop: ShopProfile & { id: string; planStatus: string };
 }
 
 export function hashPassword(password: string): string {
@@ -116,14 +117,20 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
     });
 
     if (shopRes.rows.length === 0) return null;
-    const shop = rowToShop(shopRes.rows[0] as unknown as Record<string, unknown>);
+    const rawShopRow = shopRes.rows[0] as unknown as Record<string, unknown>;
+    const shop = rowToShop(rawShopRow);
+    const userEmail = String(userRow.user_email);
 
     return {
       user: {
         id: userId,
-        email: String(userRow.user_email),
+        email: userEmail,
+        isDemo: userEmail.toLowerCase() === "demo@mandaos.com.br",
       },
-      shop,
+      shop: {
+        ...shop,
+        planStatus: String(rawShopRow.plan_status || "trial"),
+      },
     };
   } catch {
     return null;

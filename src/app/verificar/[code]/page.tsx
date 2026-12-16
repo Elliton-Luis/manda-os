@@ -89,6 +89,9 @@ function VerifyWarrantyContent({
   const { order, shop } = record;
   const seal = order.warrantySeal!;
   const total = calculateTotal(order);
+  const isCancelled = order.status === "cancelada";
+  const isQuoteOnly = order.status === "orcamento";
+  const warrantyInactive = isCancelled || isQuoteOnly;
   const isExpired = seal.expiresAt
     ? new Date(seal.expiresAt).getTime() < Date.now()
     : false;
@@ -107,17 +110,53 @@ function VerifyWarrantyContent({
 
         <article className="glass-card overflow-hidden rounded-xl">
           {/* Status de autenticidade */}
-          <header className="border-b border-[#1b191a]/[0.07] bg-[#e2f1e8]/55 px-6 py-5">
+          <header
+            className={`border-b border-[#1b191a]/[0.07] px-6 py-5 ${
+              isCancelled
+                ? "bg-[#f5e6e8]/75"
+                : isQuoteOnly
+                  ? "bg-[#f4ebd9]/75"
+                  : "bg-[#e2f1e8]/55"
+            }`}
+          >
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#285e40] text-[#f4f7fc]">
-                <ShieldCheck className="h-5 w-5" />
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#f4f7fc] ${
+                  isCancelled
+                    ? "bg-[#7d434a]"
+                    : isQuoteOnly
+                      ? "bg-[#7a5d2e]"
+                      : "bg-[#285e40]"
+                }`}
+              >
+                {warrantyInactive ? (
+                  <ShieldAlert className="h-5 w-5" />
+                ) : (
+                  <ShieldCheck className="h-5 w-5" />
+                )}
               </div>
               <div>
                 <h1 className="text-base font-semibold text-[#1b191a]">
-                  Nota autêntica e íntegra
+                  {isCancelled
+                    ? "Ordem cancelada — sem garantia ativa"
+                    : isQuoteOnly
+                      ? "Orçamento pendente — garantia ainda não ativa"
+                      : "Nota autêntica e íntegra"}
                 </h1>
-                <p className="mt-0.5 text-xs text-[#285e40]">
-                  Assinatura criptográfica HMAC-SHA256 confirmada pelo servidor.
+                <p
+                  className={`mt-0.5 text-xs ${
+                    isCancelled
+                      ? "text-[#7d434a]"
+                      : isQuoteOnly
+                        ? "text-[#7a5d2e]"
+                        : "text-[#285e40]"
+                  }`}
+                >
+                  {isCancelled
+                    ? "Registro autêntico no servidor, porém esta ordem foi cancelada pelo estabelecimento."
+                    : isQuoteOnly
+                      ? "Registro autêntico, mas o serviço ainda está em orçamento e não foi aprovado."
+                      : "Assinatura criptográfica HMAC-SHA256 confirmada pelo servidor."}
                 </p>
               </div>
             </div>
@@ -132,7 +171,15 @@ function VerifyWarrantyContent({
                 </p>
               </div>
 
-              {seal.expiresAt ? (
+              {isCancelled ? (
+                <span className="rounded-md bg-[#f5e6e8] px-2.5 py-1 text-xs font-medium text-[#7d434a]">
+                  Garantia cancelada
+                </span>
+              ) : isQuoteOnly ? (
+                <span className="rounded-md bg-[#f4ebd9] px-2.5 py-1 text-xs font-medium text-[#7a5d2e]">
+                  Aguardando aprovação
+                </span>
+              ) : seal.expiresAt ? (
                 <span
                   className={`rounded-md px-2.5 py-1 text-xs font-medium ${
                     isExpired

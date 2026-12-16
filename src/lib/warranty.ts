@@ -3,12 +3,16 @@ import { ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 import { calculateTotal } from "@/lib/format";
 
 function getSigningSecret(): string {
-  return (
-    process.env.WARRANTY_SIGNING_SECRET ||
-    process.env.UPSTASH_REDIS_REST_TOKEN ||
-    process.env.KV_REST_API_TOKEN ||
-    "mandaos-dev-local-signing-secret-change-in-prod"
-  );
+  const secret = process.env.WARRANTY_SIGNING_SECRET || "";
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "WARRANTY_SIGNING_SECRET não configurada em produção."
+      );
+    }
+    return "mandaos-dev-local-signing-secret";
+  }
+  return secret;
 }
 
 function buildCanonicalPayload(

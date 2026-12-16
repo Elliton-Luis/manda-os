@@ -2,9 +2,20 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { ensureSchema, rowToOrder } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
-import { generateSecureCode, hashToken, saveSharedOrder } from "@/lib/kv";
+import {
+  checkRateLimit,
+  generateSecureCode,
+  getClientIp,
+  hashToken,
+  saveSharedOrder,
+} from "@/lib/kv";
 import { createWarrantySeal } from "@/lib/warranty";
 import { encryptPii } from "@/lib/crypto";
+import {
+  isSameOriginRequest,
+  readJsonWithLimit,
+  sanitizePhotosArray,
+} from "@/lib/security";
 import { ORDER_STATUS_META, OrderItem, OrderStatus, ServiceOrder } from "@/types/os";
 
 const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
@@ -36,23 +47,19 @@ function sanitizeItems(raw: unknown): OrderItem[] {
   });
 }
 
-function sanitizePhotos(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((v): v is string => typeof v === "string")
-    .map((v) => v.trim())
-    .filter(
-      (v) =>
-        (v.startsWith("https://") && v.length <= 500) ||
-        (v.startsWith("data:image/") && v.length <= 250000)
-    )
-    .slice(0, 3);
-}
-
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await getAuthenticatedContext();
   if (!auth) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`orders-get:${ip}`, 120, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas requisições. Aguarde um momento." },
+      { status: 429 }
+    );
   }
 
   try {
@@ -81,13 +88,42 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+
   const auth = await getAuthenticatedContext();
   if (!auth) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`orders-post:${ip}`, 60, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas criações em sequência. Aguarde um momento." },
+      { status: 429 }
+    );
+  }
+
+  // Nunca bloqueia automaticamente por data: só pausa quando o admin clicar em "Pausar"
+  if (!auth.user.isDemo && auth.shop.planStatus === "paused") {
+    return NextResponse.json(
+      {
+        error: "Conta pausada no momento. Fale com o suporte para reativar.",
+      },
+      { status: 402 }
+    );
+  }
+
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const parsed = await readJsonWithLimit<Record<string, unknown>>(
+      request,
+      900 * 1024
+    );
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const body = parsed.data || {};
+
     const customerName = clampStr(body.customerName, 80);
     const itemTitle = clampStr(body.itemTitle, 100);
     const reportedIssue = clampStr(body.reportedIssue, 500);
@@ -100,46 +136,31 @@ export async function POST(request: Request) {
     }
 
     const db = await ensureSchema();
-    const shopRowRes = await db.execute({
-      sql: "SELECT next_order_number, plan_status FROM shops WHERE id = ? LIMIT 1",
+    // Aloca o próximo número de OS de forma atômica (evita duplicação em requisições paralelas)
+    const allocRes = await db.execute({
+      sql: `
+        UPDATE shops
+        SET next_order_number = next_order_number + 1
+        WHERE id = ?
+        RETURNING next_order_number - 1 AS allocated_number
+      `,
       args: [auth.shop.id],
     });
 
-    // Nunca bloqueia automaticamente por data: só pausa quando o admin clicar em "Pausar"
-    if (
-      auth.user.email !== "demo@mandaos.com.br" &&
-      shopRowRes.rows.length > 0
-    ) {
-      const planStatus = String(shopRowRes.rows[0].plan_status || "trial");
-      if (planStatus === "paused") {
-        return NextResponse.json(
-          {
-            error:
-              "Conta pausada no momento. Fale com o suporte para reativar.",
-          },
-          { status: 402 }
-        );
-      }
-    }
-
     const nextNum =
-      shopRowRes.rows.length > 0
-        ? Number(shopRowRes.rows[0].next_order_number ?? 1001)
+      allocRes.rows.length > 0
+        ? Number(allocRes.rows[0].allocated_number ?? 1001)
         : 1001;
 
     const id = crypto.randomUUID();
-    const shareCode = generateSecureCode(10);
+    const shareCode = generateSecureCode(12);
     const nowIso = new Date().toISOString();
     const status: OrderStatus = VALID_STATUSES.has(String(body.status))
       ? (String(body.status) as OrderStatus)
       : "orcamento";
     const items = sanitizeItems(body.items);
     const discount = clampNum(body.discount, 0, 10000000);
-    const warrantyDays = clampNum(
-      body.warrantyDays,
-      0,
-      3650
-    );
+    const warrantyDays = clampNum(body.warrantyDays, 0, 3650);
     const paid = Boolean(body.paid);
     const paymentMethod = clampStr(body.paymentMethod, 40) || undefined;
     const isCredit = paymentMethod === "Cartão de Crédito";
@@ -154,7 +175,7 @@ export async function POST(request: Request) {
     const technicalNotes = clampStr(body.technicalNotes, 500) || undefined;
     const assignedTo = clampStr(body.assignedTo, 60) || undefined;
     const estimatedDelivery = clampStr(body.estimatedDelivery, 20) || undefined;
-    const photos = sanitizePhotos(body.photos);
+    const photos = sanitizePhotosArray(body.photos, auth.shop.id);
 
     const orderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       id,
@@ -222,25 +243,24 @@ export async function POST(request: Request) {
       ],
     });
 
-    await db.execute({
-      sql: "UPDATE shops SET next_order_number = ? WHERE id = ?",
-      args: [nextNum + 1, auth.shop.id],
-    });
-
     // Aquece cache no Upstash Redis para links públicos ultrarrápidos
-    void saveSharedOrder(shareCode, {
-      order: fullOrder,
-      shop: {
-        name: auth.shop.name,
-        phone: auth.shop.phone,
-        address: auth.shop.address,
-        document: auth.shop.document,
-        terms: auth.shop.terms,
-        logoUrl: auth.shop.logoUrl,
-      },
-      ownerTokenHash: hashToken(auth.user.id),
-      updatedAt: nowIso,
-    }).catch(() => {});
+    try {
+      await saveSharedOrder(shareCode, {
+        order: fullOrder,
+        shop: {
+          name: auth.shop.name,
+          phone: auth.shop.phone,
+          address: auth.shop.address,
+          document: auth.shop.document,
+          terms: auth.shop.terms,
+          logoUrl: auth.shop.logoUrl,
+        },
+        ownerTokenHash: hashToken(crypto.randomBytes(32).toString("hex")),
+        updatedAt: nowIso,
+      });
+    } catch {
+      // Redis opcional: não falha a criação da OS no Turso
+    }
 
     return NextResponse.json({ order: fullOrder }, { status: 201 });
   } catch (error) {

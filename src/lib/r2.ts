@@ -72,7 +72,7 @@ export async function deleteFromR2ByUrl(
   url: string | null | undefined,
   expectedShopId: string
 ): Promise<void> {
-  if (!url) return;
+  if (!url || !expectedShopId) return;
   const cfg = getR2Config();
   if (!cfg) return;
 
@@ -80,8 +80,15 @@ export async function deleteFromR2ByUrl(
   if (!url.startsWith(prefix)) return;
 
   const key = url.slice(prefix.length);
-  // Segurança multi-tenant: só apaga objetos pertencentes à própria loja
-  if (!key.startsWith(`shops/${expectedShopId}/`)) return;
+  if (key.includes("..") || key.includes("?") || key.includes("#")) return;
+
+  // Regex estrita multi-tenant (evita path traversal entre lojas)
+  const escapedShopId = expectedShopId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const strictKeyRe = new RegExp(
+    `^shops/${escapedShopId}/(photo|logo)/[0-9a-f-]{36}\\.(webp|jpg|png)$`,
+    "i"
+  );
+  if (!strictKeyRe.test(key)) return;
 
   if (!cachedS3) {
     cachedS3 = new S3Client({
@@ -102,6 +109,6 @@ export async function deleteFromR2ByUrl(
       })
     );
   } catch {
-    // ignora falha de limpeza para não travar a operação do usuário
+    // ignora falha de limpeza
   }
 }

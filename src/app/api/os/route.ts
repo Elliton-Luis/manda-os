@@ -10,6 +10,7 @@ import {
   StoredShareRecord,
   verifyOwnerToken,
 } from "@/lib/kv";
+import { isTursoConfigured } from "@/lib/db";
 import {
   ORDER_STATUS_META,
   OrderItem,
@@ -18,8 +19,13 @@ import {
   ShopProfile,
 } from "@/types/os";
 import { createWarrantySeal } from "@/lib/warranty";
+import {
+  readJsonWithLimit,
+  sanitizeMediaUrl,
+  sanitizePhotosArray,
+} from "@/lib/security";
 
-const MAX_BODY_BYTES = 512 * 1024; // 512 KB (permite até 3 fotos comprimidas em 720p caso R2 não esteja ativo)
+const MAX_BODY_BYTES = 512 * 1024;
 const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
 
 function clampStr(val: unknown, max: number): string {
@@ -53,32 +59,15 @@ function sanitizeItems(raw: unknown): OrderItem[] {
   });
 }
 
-function sanitizePhotos(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((v): v is string => typeof v === "string")
-    .map((v) => v.trim())
-    .filter(
-      (v) =>
-        (v.startsWith("https://") && v.length <= 500) ||
-        (v.startsWith("data:image/") && v.length <= 200000)
-    )
-    .slice(0, 3);
-}
-
-function sanitizeImageUrl(val: unknown): string | undefined {
-  if (typeof val !== "string") return undefined;
-  const trimmed = val.trim();
-  if (
-    (trimmed.startsWith("https://") && trimmed.length <= 500) ||
-    (trimmed.startsWith("data:image/") && trimmed.length <= 150000)
-  ) {
-    return trimmed;
-  }
-  return undefined;
-}
-
 export async function POST(request: Request) {
+  // Em produção com Turso ativo, ordens só podem ser criadas/editadas via /api/orders autenticado
+  if (isTursoConfigured()) {
+    return NextResponse.json(
+      { error: "Use a API autenticada /api/orders." },
+      { status: 403 }
+    );
+  }
+
   try {
     const ip = getClientIp(request);
     const allowed = await checkRateLimit(`post:${ip}`, 30, 60);
@@ -89,20 +78,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const rawText = await request.text();
-    if (Buffer.byteLength(rawText, "utf8") > MAX_BODY_BYTES) {
-      return NextResponse.json(
-        { error: "Payload muito grande." },
-        { status: 413 }
-      );
-    }
-
-    const body = JSON.parse(rawText) as {
+    const parsed = await readJsonWithLimit<{
       code?: string;
       ownerToken?: string;
       order?: ServiceOrder;
       shop?: ShopProfile;
-    };
+    }>(request, MAX_BODY_BYTES);
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const body = parsed.data!;
 
     const rawOrder = body?.order;
     const rawShop = body?.shop;
@@ -128,6 +111,7 @@ export async function POST(request: Request) {
     let code = requestedCode;
     let ownerTokenToReturn: string | undefined;
     let ownerTokenHash: string;
+    let issuedAt: string;
 
     if (code) {
       const existing = await getSharedOrder(code);
@@ -139,16 +123,18 @@ export async function POST(request: Request) {
           );
         }
         ownerTokenHash = existing.ownerTokenHash;
+        issuedAt = existing.order.warrantySeal?.issuedAt || existing.order.createdAt;
       } else {
-        // Novo registro com código novo seguro gerado no servidor
-        code = generateSecureCode(10);
+        code = generateSecureCode(12);
         ownerTokenToReturn = generateOwnerToken();
         ownerTokenHash = hashToken(ownerTokenToReturn);
+        issuedAt = new Date().toISOString();
       }
     } else {
-      code = generateSecureCode(10);
+      code = generateSecureCode(12);
       ownerTokenToReturn = generateOwnerToken();
       ownerTokenHash = hashToken(ownerTokenToReturn);
+      issuedAt = new Date().toISOString();
     }
 
     const safeStatus: OrderStatus = VALID_STATUSES.has(rawOrder.status)
@@ -161,16 +147,16 @@ export async function POST(request: Request) {
       address: clampStr(rawShop.address, 140),
       document: clampStr(rawShop.document, 30),
       terms: clampStr(rawShop.terms, 600),
-      logoUrl: sanitizeImageUrl(rawShop.logoUrl),
+      logoUrl: sanitizeMediaUrl(rawShop.logoUrl, undefined, 150000) || undefined,
     };
 
-    const photos = sanitizePhotos(rawOrder.photos);
+    const photos = sanitizePhotosArray(rawOrder.photos);
 
     const cleanOrderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       id: clampStr(rawOrder.id, 40),
       shareCode: code,
       number: clampNum(rawOrder.number, 1, 9999999),
-      createdAt: clampStr(rawOrder.createdAt, 40) || new Date().toISOString(),
+      createdAt: issuedAt,
       updatedAt: new Date().toISOString(),
       estimatedDelivery: clampStr(rawOrder.estimatedDelivery, 20) || undefined,
       status: safeStatus,
@@ -197,7 +183,7 @@ export async function POST(request: Request) {
       photos: photos.length > 0 ? photos : undefined,
     };
 
-    const warrantySeal = createWarrantySeal(cleanOrderBase, cleanShop);
+    const warrantySeal = createWarrantySeal(cleanOrderBase, cleanShop, issuedAt);
 
     const cleanOrder: Omit<ServiceOrder, "ownerToken"> = {
       ...cleanOrderBase,

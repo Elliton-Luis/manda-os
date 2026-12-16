@@ -6,8 +6,13 @@ import {
   verifyAdminPassword,
 } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
+import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+
   if (!isAdminSecretConfigured()) {
     return NextResponse.json(
       { error: "ADMIN_SECRET não configurado no servidor." },
@@ -26,10 +31,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as { secret?: string };
-    const provided = (body.secret || "").trim();
+    const parsed = await readJsonWithLimit<{ secret?: unknown }>(request, 4 * 1024);
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const provided =
+      typeof parsed.data?.secret === "string" ? parsed.data.secret.trim() : "";
 
-    if (!verifyAdminPassword(provided)) {
+    if (!provided || provided.length > 512 || !verifyAdminPassword(provided)) {
       return NextResponse.json({ error: "Chave inválida." }, { status: 401 });
     }
 
@@ -40,7 +47,10 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
   await clearAdminCookie();
   return NextResponse.json({ ok: true });
 }
