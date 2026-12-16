@@ -74,14 +74,83 @@ export function toPublicRecord(record: StoredShareRecord): PublicShareRecord {
   };
 }
 
-function getRestConfig() {
-  const url =
-    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
-  const token =
-    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
+function getRestConfig(): { url: string; token: string; source: string } | null {
+  if (
+    process.env.UPSTASH_REDIS_REST_URL &&
+    process.env.UPSTASH_REDIS_REST_TOKEN
+  ) {
+    return {
+      url: process.env.UPSTASH_REDIS_REST_URL.replace(/\/$/, ""),
+      token: process.env.UPSTASH_REDIS_REST_TOKEN,
+      source: "UPSTASH_REDIS_REST_URL",
+    };
+  }
 
-  if (!url || !token) return null;
-  return { url: url.replace(/\/$/, ""), token };
+  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    return {
+      url: process.env.KV_REST_API_URL.replace(/\/$/, ""),
+      token: process.env.KV_REST_API_TOKEN,
+      source: "KV_REST_API_URL",
+    };
+  }
+
+  // Detecta prefixos customizados criados pelo Marketplace da Vercel (ex: MANDAOS_KV_REST_API_URL)
+  const envKeys = Object.keys(process.env);
+  for (const key of envKeys) {
+    if (key.endsWith("_REST_API_URL") || key.endsWith("_REDIS_REST_URL")) {
+      const tokenKey = key.replace(/_URL$/, "_TOKEN");
+      const urlVal = process.env[key];
+      const tokenVal = process.env[tokenKey];
+      if (urlVal && tokenVal) {
+        return {
+          url: urlVal.replace(/\/$/, ""),
+          token: tokenVal,
+          source: key,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+export async function pingRedis(): Promise<{
+  configured: boolean;
+  source: string | null;
+  pingOk: boolean;
+  redisEnvKeys: string[];
+  error?: string;
+}> {
+  const redisEnvKeys = Object.keys(process.env).filter((k) =>
+    /REDIS|KV_|UPSTASH/i.test(k)
+  );
+  const cfg = getRestConfig();
+  if (!cfg) {
+    return {
+      configured: false,
+      source: null,
+      pingOk: false,
+      redisEnvKeys,
+    };
+  }
+
+  try {
+    const result = await runRedisCommand(["PING"]);
+    return {
+      configured: true,
+      source: cfg.source,
+      pingOk: result === "PONG",
+      redisEnvKeys,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      source: cfg.source,
+      pingOk: false,
+      redisEnvKeys,
+      error: err instanceof Error ? err.message : "Erro desconhecido",
+    };
+  }
 }
 
 function keyFor(code: string): string {
