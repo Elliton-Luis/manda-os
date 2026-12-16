@@ -45,6 +45,7 @@ export async function GET() {
         s.name,
         s.plan_status,
         s.paid_until,
+        s.renewals_count,
         u.email AS owner_email,
         u.created_at,
         (SELECT COUNT(*) FROM service_orders o WHERE o.shop_id = s.id) AS orders_count
@@ -60,6 +61,7 @@ export async function GET() {
       ownerEmail: String(r.owner_email),
       planStatus: String(r.plan_status || "trial"),
       paidUntil: r.paid_until ? String(r.paid_until) : null,
+      renewalsCount: Number(r.renewals_count ?? 0),
       ordersCount: Number(r.orders_count ?? 0),
       createdAt: String(r.created_at),
     }));
@@ -169,7 +171,14 @@ export async function PATCH(request: Request) {
       const nextUntil = new Date(baseMs + 30 * 24 * 60 * 60 * 1000).toISOString();
 
       await db.execute({
-        sql: "UPDATE shops SET plan_status = 'active', paid_until = ?, updated_at = ? WHERE id = ?",
+        sql: `
+          UPDATE shops
+          SET plan_status = 'active',
+              paid_until = ?,
+              renewals_count = COALESCE(renewals_count, 0) + 1,
+              updated_at = ?
+          WHERE id = ?
+        `,
         args: [nextUntil, nowIso, shopId],
       });
     } else if (action === "pause") {

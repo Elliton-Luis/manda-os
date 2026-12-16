@@ -69,6 +69,7 @@ export async function ensureSchema(): Promise<Client> {
           logo_url TEXT,
           plan_status TEXT NOT NULL DEFAULT 'trial',
           paid_until TEXT,
+          renewals_count INTEGER NOT NULL DEFAULT 0,
           next_order_number INTEGER NOT NULL DEFAULT 1001,
           updated_at TEXT NOT NULL,
           FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -154,6 +155,13 @@ export async function ensureSchema(): Promise<Client> {
       try {
         await db.execute(
           "ALTER TABLE service_orders ADD COLUMN card_fee_percent REAL"
+        );
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute(
+          "ALTER TABLE shops ADD COLUMN renewals_count INTEGER NOT NULL DEFAULT 0"
         );
       } catch {
         // coluna já existe

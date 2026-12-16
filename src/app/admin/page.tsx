@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CalendarPlus,
   Download,
@@ -10,10 +11,13 @@ import {
   Pause,
   Play,
   RefreshCw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { formatDate } from "@/lib/format";
+import { DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
+import { useOS } from "@/context/OSContext";
 
 interface AdminShopRow {
   id: string;
@@ -21,6 +25,7 @@ interface AdminShopRow {
   ownerEmail: string;
   planStatus: string;
   paidUntil: string | null;
+  renewalsCount: number;
   ordersCount: number;
   createdAt: string;
 }
@@ -32,6 +37,8 @@ interface HealthSummary {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
+  const { refreshSession } = useOS();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [secret, setSecret] = useState("");
   const [authError, setAuthError] = useState("");
@@ -40,7 +47,10 @@ export default function AdminPage() {
   const [shops, setShops] = useState<AdminShopRow[]>([]);
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(false);
+  const [selectedDemoNiche, setSelectedDemoNiche] =
+    useState<DemoNicheKey>("moveis");
   const [togglingDemo, setTogglingDemo] = useState(false);
+  const [openingDemo, setOpeningDemo] = useState(false);
   const [deletingDemo, setDeletingDemo] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -76,6 +86,31 @@ export default function AdminPage() {
       }
     } finally {
       setTogglingDemo(false);
+    }
+  }
+
+  async function handleOpenDemoDirect() {
+    setOpeningDemo(true);
+    try {
+      // Libera a demo primeiro se estiver bloqueada
+      if (!demoEnabled) {
+        await fetch("/api/admin/shops", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "toggle_demo", enabled: true }),
+        });
+      }
+      const res = await fetch("/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ niche: selectedDemoNiche, reset: true }),
+      });
+      if (res.ok) {
+        await refreshSession();
+        router.push("/app");
+      }
+    } finally {
+      setOpeningDemo(false);
     }
   }
 
@@ -277,59 +312,89 @@ export default function AdminPage() {
         )}
 
         {/* Controle do Modo Demonstração */}
-        <section className="glass-card mt-5 flex flex-col justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-[#1b191a]">
-                Acesso à Conta Demo
-              </span>
-              <span
-                className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                  demoEnabled
-                    ? "bg-[#e2f1e8]/90 text-[#285e40]"
-                    : "bg-[#f5e6e8]/85 text-[#7d434a]"
-                }`}
-              >
-                {demoEnabled ? "Liberado" : "Bloqueado"}
-              </span>
+        <section className="glass-card mt-5 space-y-3 rounded-xl p-4">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-[#1b191a]">
+                  Conta Demo (Apresentações)
+                </span>
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                    demoEnabled
+                      ? "bg-[#e2f1e8]/90 text-[#285e40]"
+                      : "bg-[#f5e6e8]/85 text-[#7d434a]"
+                  }`}
+                >
+                  {demoEnabled ? "Liberada" : "Bloqueada"}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[#5c5758]">
+                {demoEnabled
+                  ? "Botão de demo visível no site para apresentações."
+                  : "Bloqueada para o público. Escolha um ramo abaixo para criar/abrir ou clique em Liberar."}
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-[#5c5758]">
-              {demoEnabled
-                ? "Botão de demo visível no site para apresentações."
-                : "Bloqueado para evitar uso gratuito contínuo. Libere só ao apresentar."}
-            </p>
-          </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={togglingDemo || deletingDemo}
-              onClick={handleToggleDemo}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50 ${
-                demoEnabled
-                  ? "border border-[#b83b45]/45 bg-[#f5e6e8]/55 text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8]"
-                  : "btn-ink"
-              }`}
-            >
-              {togglingDemo
-                ? "Atualizando..."
-                : demoEnabled
-                  ? "Bloquear demo"
-                  : "Liberar demo"}
-            </button>
-
-            {shops.some((s) => s.ownerEmail === "demo@mandaos.com.br") && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={deletingDemo || togglingDemo}
-                onClick={handleDeleteDemo}
-                title="Remove apenas a conta demo e os pedidos de teste"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 py-2 text-xs font-medium text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8] disabled:opacity-50"
+                disabled={togglingDemo || deletingDemo || openingDemo}
+                onClick={handleToggleDemo}
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${
+                  demoEnabled
+                    ? "border border-[#b83b45]/45 bg-[#f5e6e8]/55 text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8]"
+                    : "btn-glass"
+                }`}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>{deletingDemo ? "Deletando..." : "Deletar demo"}</span>
+                {togglingDemo
+                  ? "Atualizando..."
+                  : demoEnabled
+                    ? "Bloquear demo"
+                    : "Liberar no site"}
               </button>
-            )}
+
+              {shops.some((s) => s.ownerEmail === "demo@mandaos.com.br") && (
+                <button
+                  type="button"
+                  disabled={deletingDemo || togglingDemo || openingDemo}
+                  onClick={handleDeleteDemo}
+                  title="Remove apenas a conta demo e os pedidos de teste"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 py-2 text-xs font-medium text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8] disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingDemo ? "Deletando..." : "Deletar demo"}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#1b191a]/[0.06] pt-3">
+            <select
+              value={selectedDemoNiche}
+              onChange={(e) =>
+                setSelectedDemoNiche(e.target.value as DemoNicheKey)
+              }
+              aria-label="Ramo da conta demo"
+              className="glass-input flex-1 min-w-[180px] rounded-lg px-3 py-2 text-xs"
+            >
+              {DEMO_NICHE_LIST.map((niche) => (
+                <option key={niche.key} value={niche.key}>
+                  Ramo: {niche.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={openingDemo || deletingDemo || togglingDemo}
+              onClick={handleOpenDemoDirect}
+              className="btn-ink inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>
+                {openingDemo ? "Criando demo..." : "Criar / Abrir demo"}
+              </span>
+            </button>
           </div>
         </section>
 
@@ -367,7 +432,7 @@ export default function AdminPage() {
                 : isPaused
                   ? "Pausada"
                   : isExpired
-                    ? "Vencida"
+                    ? "Vencida (aviso)"
                     : shop.planStatus === "active"
                       ? "Ativa"
                       : "Trial";
@@ -390,6 +455,18 @@ export default function AdminPage() {
                     </div>
                     <p className="mt-0.5 truncate text-xs text-[#5c5758]">
                       {shop.ownerEmail} · {shop.ordersCount} OS
+                      {!isDemo && (
+                        <>
+                          {" "}
+                          ·{" "}
+                          <strong className="font-medium text-[#1b191a]">
+                            {shop.renewalsCount}{" "}
+                            {shop.renewalsCount === 1
+                              ? "renovação"
+                              : "renovações"}
+                          </strong>
+                        </>
+                      )}
                       {shop.paidUntil && !isDemo
                         ? ` · Vence ${formatDate(shop.paidUntil)}`
                         : ""}
