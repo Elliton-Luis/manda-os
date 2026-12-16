@@ -8,10 +8,8 @@ import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
 import { ShopProfile } from "@/types/os";
 import { formatPhoneInput } from "@/lib/format";
-import {
-  compressImageClientSide,
-  uploadCompressedImage,
-} from "@/lib/image-compress";
+import { CompressedImage, uploadCompressedImage } from "@/lib/image-compress";
+import { LogoCropModal } from "@/components/LogoCropModal";
 
 export default function ConfiguracoesPage() {
   const router = useRouter();
@@ -24,17 +22,19 @@ export default function ConfiguracoesPage() {
   const [saved, setSaved] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
 
-  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleLogoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    setPendingLogoFile(file);
+  }
+
+  async function handleLogoCropConfirm(compressed: CompressedImage) {
+    setPendingLogoFile(null);
     setUploadingLogo(true);
     try {
-      const compressed = await compressImageClientSide(file, {
-        maxDimension: 320,
-        quality: 0.85,
-      });
       const uploaded = await uploadCompressedImage(compressed, "logo");
       setForm((prev) => ({ ...prev, logoUrl: uploaded.url }));
     } finally {
@@ -154,7 +154,7 @@ export default function ConfiguracoesPage() {
                     type="file"
                     accept="image/*"
                     disabled={uploadingLogo}
-                    onChange={handleLogoUpload}
+                    onChange={handleLogoSelect}
                     className="hidden"
                   />
                 </label>
@@ -362,6 +362,14 @@ export default function ConfiguracoesPage() {
           </div>
         </form>
       </main>
+
+      {pendingLogoFile && (
+        <LogoCropModal
+          file={pendingLogoFile}
+          onCancel={() => setPendingLogoFile(null)}
+          onConfirm={handleLogoCropConfirm}
+        />
+      )}
     </div>
   );
 }
