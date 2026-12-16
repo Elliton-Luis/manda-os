@@ -342,7 +342,7 @@ export default function ConfiguracoesPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#7d434a]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3.5 py-2 text-xs font-medium text-[#9c2f38] transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#b83b45] hover:bg-[#f5e6e8]/85"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Sair da conta ({user.email})</span>

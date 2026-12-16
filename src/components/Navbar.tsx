@@ -141,7 +141,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={handleLogout}
-              className="btn-glass inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#5c5758] hover:text-[#7d434a]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 text-xs font-medium text-[#9c2f38] transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#b83b45] hover:bg-[#f5e6e8]/85 hover:shadow-[0_8px_18px_-10px_rgba(184,59,69,0.35)] active:scale-[0.98]"
               title={`Sair da conta (${user.email})`}
               aria-label="Sair da conta"
             >

@@ -185,7 +185,7 @@ export function HelpAssistant() {
       {open ? (
         <div className="animate-assistant-enter glass-card flex h-[470px] w-[calc(100vw-2.5rem)] max-w-[360px] flex-col overflow-hidden rounded-xl shadow-2xl">
           {/* Cabeçalho do assistente */}
-          <div className="flex items-center justify-between gap-2 bg-[#b83b45] px-4 py-3 text-[#f4f7fc]">
+          <div className="flex items-center justify-between gap-2 bg-[#201d1e] px-4 py-3 text-[#f4f7fc]">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f4f7fc]/12 text-[#f4f7fc]">
                 <MiniBotIcon className="h-5 w-5" />
@@ -235,7 +235,7 @@ export function HelpAssistant() {
                     key={msg.id}
                     className="animate-msg-enter flex justify-end"
                   >
-                    <div className="max-w-[82%] rounded-xl rounded-br-sm bg-[#b83b45] px-3 py-2 text-xs text-[#f4f7fc]">
+                    <div className="max-w-[82%] rounded-xl rounded-br-sm bg-[#201d1e] px-3 py-2 text-xs text-[#f4f7fc]">
                       {msg.text}
                     </div>
                   </div>
@@ -251,7 +251,7 @@ export function HelpAssistant() {
                       <Link
                         href={msg.actionLink.href}
                         onClick={() => setOpen(false)}
-                        className="mt-2.5 inline-flex items-center gap-1 rounded-md bg-[#b83b45] px-2.5 py-1 text-[11px] font-medium text-[#f4f7fc] transition duration-400 hover:bg-[#a1313a]"
+                        className="mt-2.5 inline-flex items-center gap-1 rounded-md bg-[#201d1e] px-2.5 py-1 text-[11px] font-medium text-[#f4f7fc] transition duration-400 hover:bg-[#2b2728]"
                       >
                         <span>{msg.actionLink.label}</span>
                         <ArrowUpRight className="h-3 w-3" />
@@ -308,7 +308,7 @@ export function HelpAssistant() {
               type="submit"
               disabled={!input.trim() || typing}
               aria-label="Enviar pergunta"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#b83b45] text-[#f4f7fc] transition duration-400 hover:bg-[#a1313a] disabled:opacity-40"
+              className="btn-ink flex h-8 w-8 shrink-0 items-center justify-center rounded-lg disabled:opacity-40"
             >
               <Send className="h-3.5 w-3.5" />
             </button>
@@ -320,7 +320,7 @@ export function HelpAssistant() {
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Abrir assistente de ajuda"
-            className="group inline-flex items-center gap-2 rounded-xl bg-[#b83b45] px-3.5 py-2.5 text-xs font-semibold text-[#f4f7fc] shadow-[0_10px_24px_-8px_rgba(184,59,69,0.55)] ring-1 ring-white/20 transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.03] hover:bg-[#a1313a] hover:shadow-[0_14px_28px_-8px_rgba(184,59,69,0.68)] active:scale-[0.98]"
+            className="btn-ink group inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-lg"
           >
             <MiniBotIcon className="h-5 w-5 transition-transform duration-400 group-hover:scale-110" />
             <span>Ajuda</span>
