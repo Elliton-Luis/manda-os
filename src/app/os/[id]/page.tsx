@@ -487,6 +487,11 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                     {order.itemDetails}
                   </p>
                 )}
+                {order.assignedTo && (
+                  <p className="mt-1 text-xs text-[#858081]">
+                    Responsável: <span className="text-[#454142]">{order.assignedTo}</span>
+                  </p>
+                )}
               </div>
             </section>
 

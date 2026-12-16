@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, ChevronDown, RotateCcw } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Plus, RotateCcw, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
 import { ShopProfile } from "@/types/os";
@@ -10,9 +10,31 @@ import { formatPhoneInput } from "@/lib/format";
 
 export default function ConfiguracoesPage() {
   const { shop, updateShop, resetDemoData } = useOS();
-  const [form, setForm] = useState<ShopProfile>(shop);
+  const [form, setForm] = useState<ShopProfile>({
+    ...shop,
+    technicians: shop.technicians?.length ? shop.technicians : [],
+  });
+  const [newTech, setNewTech] = useState("");
   const [saved, setSaved] = useState(false);
   const [showMore, setShowMore] = useState(false);
+
+  function handleAddTech() {
+    const clean = newTech.trim().slice(0, 60);
+    if (!clean) return;
+    if (form.technicians.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setNewTech("");
+      return;
+    }
+    setForm({ ...form, technicians: [...form.technicians, clean] });
+    setNewTech("");
+  }
+
+  function handleRemoveTech(name: string) {
+    setForm({
+      ...form,
+      technicians: form.technicians.filter((t) => t !== name),
+    });
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -100,6 +122,60 @@ export default function ConfiguracoesPage() {
                   placeholder="Rua, número - Bairro"
                   className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                 />
+              </div>
+            </div>
+
+            {/* Equipe / Responsáveis */}
+            <div className="border-t border-[#1b191a]/[0.06] pt-4">
+              <label className="block text-xs font-medium text-[#5c5758]">
+                Responsáveis pelo serviço
+              </label>
+              <p className="mt-0.5 text-[11px] text-[#858081]">
+                Se houver só 1 pessoa, ela entra automaticamente nas novas OS.
+              </p>
+
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {form.technicians.map((tech) => (
+                  <span
+                    key={tech}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#1b191a]/[0.06] px-2.5 py-1 text-xs font-medium text-[#1b191a]"
+                  >
+                    {tech}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTech(tech)}
+                      aria-label={`Remover ${tech}`}
+                      className="rounded p-0.5 text-[#858081] transition hover:text-[#1b191a]"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+
+              <div className="mt-2.5 flex gap-2">
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={newTech}
+                  onChange={(e) => setNewTech(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddTech();
+                    }
+                  }}
+                  placeholder="Adicionar nome (ex: Lucas, Ana...)"
+                  className="glass-input flex-1 rounded-lg px-3.5 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddTech}
+                  className="btn-glass inline-flex items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-medium"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Adicionar
+                </button>
               </div>
             </div>
           </section>

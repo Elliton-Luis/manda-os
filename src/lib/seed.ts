@@ -10,6 +10,7 @@ export const DEFAULT_SHOP: ShopProfile = {
   terms:
     "Garantia válida apenas para o serviço executado e peças substituídas. Aparelhos não retirados em até 90 dias após a conclusão estarão sujeitos a taxa de armazenamento.",
   accentColor: "blue",
+  technicians: ["João (Técnico)"],
 };
 
 export const SEED_ORDERS: ServiceOrder[] = [
@@ -43,6 +44,7 @@ export const SEED_ORDERS: ServiceOrder[] = [
     discount: 0,
     warrantyDays: 90,
     paid: false,
+    assignedTo: "João (Técnico)",
   },
   {
     id: "os-1003",
@@ -75,6 +77,7 @@ export const SEED_ORDERS: ServiceOrder[] = [
     discount: 20,
     warrantyDays: 90,
     paid: false,
+    assignedTo: "João (Técnico)",
   },
   {
     id: "os-1002",
@@ -106,6 +109,7 @@ export const SEED_ORDERS: ServiceOrder[] = [
     discount: 0,
     warrantyDays: 90,
     paid: false,
+    assignedTo: "João (Técnico)",
   },
   {
     id: "os-1001",
@@ -138,5 +142,6 @@ export const SEED_ORDERS: ServiceOrder[] = [
     warrantyDays: 90,
     paid: true,
     paymentMethod: "PIX",
+    assignedTo: "João (Técnico)",
   },
 ];

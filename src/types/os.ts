@@ -33,6 +33,7 @@ export interface ServiceOrder {
   warrantyDays: number;
   paid: boolean;
   paymentMethod?: string;
+  assignedTo?: string;
 }
 
 export type AccentColorKey = "blue" | "emerald" | "indigo" | "amber" | "slate";
@@ -46,6 +47,7 @@ export interface ShopProfile {
   defaultWarrantyDays: number;
   terms: string;
   accentColor: AccentColorKey;
+  technicians: string[];
 }
 
 export const ORDER_STATUS_META: Record<

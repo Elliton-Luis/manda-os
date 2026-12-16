@@ -150,6 +150,7 @@ export async function POST(request: Request) {
       paymentMethod: rawOrder.paid
         ? clampStr(rawOrder.paymentMethod, 40) || undefined
         : undefined,
+      assignedTo: clampStr(rawOrder.assignedTo, 60) || undefined,
     };
 
     const record: StoredShareRecord = {

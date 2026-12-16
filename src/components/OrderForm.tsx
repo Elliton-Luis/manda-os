@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Plus, Trash2, UserCheck } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import {
   ORDER_STATUS_META,
@@ -73,6 +73,13 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
     existingOrder?.items?.length ? existingOrder.items : [INITIAL_EMPTY_ITEM]
   );
 
+  const technicians = shop.technicians?.length ? shop.technicians : [];
+  const defaultAssignee =
+    existingOrder?.assignedTo ??
+    (technicians.length >= 1 ? technicians[0] : "");
+
+  const [assignedTo, setAssignedTo] = useState(defaultAssignee);
+  const [editingAssignee, setEditingAssignee] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(Boolean(existingOrder));
 
   const total = calculateTotal({ items, discount });
@@ -114,6 +121,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       discount: Math.max(0, Number(discount) || 0),
       paid,
       paymentMethod: paid ? paymentMethod : undefined,
+      assignedTo: assignedTo.trim() || undefined,
       items: cleanedItems,
     };
 
@@ -297,6 +305,73 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               {formatCurrency(total)}
             </span>
           </div>
+        </div>
+
+        {/* Responsável automático + botão Trocar */}
+        <div className="border-t border-[#1b191a]/[0.06] pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#858081]" />
+              <span className="text-xs text-[#858081]">Responsável:</span>
+              <span className="truncate text-xs font-medium text-[#1b191a]">
+                {assignedTo || "Não definido"}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setEditingAssignee((v) => !v)}
+              className="btn-glass shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]"
+            >
+              {editingAssignee ? "Fechar" : "Trocar"}
+            </button>
+          </div>
+
+          {editingAssignee && (
+            <div className="mt-3 space-y-2.5 rounded-lg bg-[#1b191a]/[0.03] p-3">
+              {technicians.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {technicians.map((tech) => {
+                    const selected = assignedTo === tech;
+                    return (
+                      <button
+                        key={tech}
+                        type="button"
+                        onClick={() => {
+                          setAssignedTo(tech);
+                          setEditingAssignee(false);
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                          selected
+                            ? "bg-[#201d1e] text-[#f4f7fc]"
+                            : "bg-[#f6f9fe] text-[#5c5758] ring-1 ring-[#1b191a]/[0.08] hover:text-[#1b191a]"
+                        }`}
+                      >
+                        {tech}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={assignedTo}
+                  onChange={(e) => setAssignedTo(e.target.value)}
+                  placeholder="Ou digite outro nome..."
+                  className="glass-input flex-1 rounded-lg px-3 py-1.5 text-xs"
+                />
+                <Link
+                  href="/configuracoes"
+                  className="shrink-0 text-[11px] font-medium text-[#858081] underline-offset-2 hover:text-[#1b191a] hover:underline"
+                >
+                  Gerenciar equipe
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

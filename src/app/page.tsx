@@ -41,20 +41,30 @@ export default function DashboardPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
 
-  // Filtros de data, nome e ordenação
+  // Filtros de data, nome, responsável e ordenação
   const [customerFilter, setCustomerFilter] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
   const [datePreset, setDatePreset] = useState<DatePreset>("todos");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("recentes");
 
+  const availableAssignees = useMemo(() => {
+    const set = new Set<string>(shop.technicians || []);
+    orders.forEach((o) => {
+      if (o.assignedTo) set.add(o.assignedTo);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [shop.technicians, orders]);
+
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (customerFilter.trim()) count += 1;
+    if (assigneeFilter) count += 1;
     if (datePreset !== "todos" || dateFrom || dateTo) count += 1;
     if (sortBy !== "recentes") count += 1;
     return count;
-  }, [customerFilter, datePreset, dateFrom, dateTo, sortBy]);
+  }, [customerFilter, assigneeFilter, datePreset, dateFrom, dateTo, sortBy]);
 
   function applyDatePreset(preset: DatePreset) {
     setDatePreset(preset);
@@ -81,6 +91,7 @@ export default function DashboardPage() {
 
   function clearFilters() {
     setCustomerFilter("");
+    setAssigneeFilter("");
     setDatePreset("todos");
     setDateFrom("");
     setDateTo("");
@@ -124,6 +135,10 @@ export default function DashboardPage() {
         return false;
       }
 
+      if (assigneeFilter && order.assignedTo !== assigneeFilter) {
+        return false;
+      }
+
       if (dateFrom || dateTo) {
         const orderDate = toLocalDateStr(new Date(order.createdAt));
         if (dateFrom && orderDate < dateFrom) return false;
@@ -158,7 +173,16 @@ export default function DashboardPage() {
       }
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [orders, search, tab, customerFilter, dateFrom, dateTo, sortBy]);
+  }, [
+    orders,
+    search,
+    tab,
+    customerFilter,
+    assigneeFilter,
+    dateFrom,
+    dateTo,
+    sortBy,
+  ]);
 
   async function handleOpenWhatsApp(order: ServiceOrder) {
     setSharingId(order.id);
@@ -309,7 +333,7 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="block text-[11px] font-medium text-[#858081]">
                     Nome do cliente
@@ -321,6 +345,24 @@ export default function DashboardPage() {
                     placeholder="Filtrar por nome..."
                     className="glass-input mt-1 w-full rounded-lg px-3 py-2 text-xs"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-[#858081]">
+                    Responsável
+                  </label>
+                  <select
+                    value={assigneeFilter}
+                    onChange={(e) => setAssigneeFilter(e.target.value)}
+                    className="glass-input mt-1 w-full rounded-lg px-3 py-2 text-xs"
+                  >
+                    <option value="">Todos</option>
+                    {availableAssignees.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -484,6 +526,12 @@ export default function DashboardPage() {
                       className="block truncate text-xs text-[#5c5758]"
                     >
                       {order.itemTitle}
+                      {order.assignedTo && (
+                        <span className="text-[#858081]">
+                          {" "}
+                          · {order.assignedTo}
+                        </span>
+                      )}
                     </Link>
                   </div>
 
