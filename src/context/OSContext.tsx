@@ -34,6 +34,7 @@ interface OSContextValue {
   hydrated: boolean;
   dbConfigured: boolean;
   demoEnabled: boolean;
+  pendingApproval: boolean;
   user: AuthUser | null;
   needsAuth: boolean;
   createOrder: (input: NewOrderInput) => Promise<ServiceOrder>;
@@ -59,6 +60,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [dbConfigured, setDbConfigured] = useState(false);
   const [demoEnabled, setDemoEnabled] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
 
   const isCloudMode = dbConfigured && Boolean(user);
@@ -103,12 +105,14 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
       const data = (await res.json()) as {
         dbConfigured: boolean;
         demoEnabled?: boolean;
+        pendingApproval?: boolean;
         user: AuthUser | null;
         shop: ShopProfile | null;
       };
 
       setDbConfigured(Boolean(data.dbConfigured));
       setDemoEnabled(Boolean(data.demoEnabled));
+      setPendingApproval(Boolean(data.pendingApproval));
       setUser(data.user ?? null);
 
       if (data.dbConfigured && data.user) {
@@ -138,6 +142,20 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refreshSession();
   }, [refreshSession]);
+
+  // Bloqueio global: quem está aguardando aprovação só pode ficar na sala de espera /aguardando
+  useEffect(() => {
+    if (!hydrated || !pendingApproval) return;
+    const path = window.location.pathname;
+    if (
+      path !== "/aguardando" &&
+      !path.startsWith("/os/") &&
+      !path.startsWith("/verificar/") &&
+      !path.startsWith("/admin")
+    ) {
+      window.location.replace("/aguardando");
+    }
+  }, [hydrated, pendingApproval]);
 
   // Persiste no localStorage apenas no modo local (sem Turso)
   useEffect(() => {
@@ -376,6 +394,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
         hydrated,
         dbConfigured,
         demoEnabled,
+        pendingApproval,
         user,
         needsAuth,
         createOrder,

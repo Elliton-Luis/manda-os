@@ -1,7 +1,11 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { ensureSchema, getRegistrationEnabled, isTursoConfigured } from "@/lib/db";
-import { hashPassword } from "@/lib/auth";
+import {
+  createPendingApprovalToken,
+  getPendingApprovalPayload,
+  hashPassword,
+} from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
 import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 
@@ -27,6 +31,29 @@ export async function POST(request: Request) {
         { error: "Muitas tentativas. Aguarde alguns minutos." },
         { status: 429 }
       );
+    }
+
+    // Bloqueia quem já tem um cadastro pendente de análise (impede criar múltiplas contas)
+    const existingPending = await getPendingApprovalPayload();
+    if (existingPending) {
+      const dbCheck = await ensureSchema();
+      const pendingRes = await dbCheck.execute({
+        sql: "SELECT COALESCE(approval_status, 'approved') AS approval_status FROM users WHERE id = ? LIMIT 1",
+        args: [existingPending.userId],
+      });
+      if (
+        pendingRes.rows.length > 0 &&
+        String(pendingRes.rows[0].approval_status) === "pending"
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Você já possui um cadastro aguardando aprovação. Aguarde a análise do administrador.",
+            redirectTo: "/aguardando",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const registrationEnabled = await getRegistrationEnabled();
@@ -137,9 +164,12 @@ export async function POST(request: Request) {
       throw err;
     }
 
+    await createPendingApprovalToken(userId);
+
     return NextResponse.json(
       {
         pendingApproval: true,
+        redirectTo: "/aguardando",
         message:
           "Cadastro enviado! Assim que o administrador aprovar sua conta, você já poderá entrar.",
       },

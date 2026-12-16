@@ -48,6 +48,12 @@ export default function EntrarPage() {
         pendingApproval?: boolean;
         message?: string;
       };
+
+      if (data.redirectTo === "/aguardando") {
+        window.location.assign("/aguardando");
+        return;
+      }
+
       if (!res.ok) {
         setError(data.error || "Não foi possível continuar.");
         return;
@@ -59,12 +65,7 @@ export default function EntrarPage() {
       }
 
       if (data.pendingApproval) {
-        setNotice(
-          data.message ||
-            "Cadastro enviado! Aguarde a aprovação do administrador para entrar."
-        );
-        setPassword("");
-        setMode("login");
+        window.location.assign("/aguardando");
         return;
       }
 

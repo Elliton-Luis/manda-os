@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { ensureSchema, isTursoConfigured, logAdminAudit, rowToShop } from "@/lib/db";
-import { createSession, hashPassword, verifyPassword } from "@/lib/auth";
+import {
+  createPendingApprovalToken,
+  createSession,
+  hashPassword,
+  verifyPassword,
+} from "@/lib/auth";
 import {
   createAdminGateCookie,
   isAdminEntryGateConfigured,
@@ -117,13 +122,12 @@ export async function POST(request: Request) {
 
     const approvalStatus = String(row.approval_status || "approved");
     if (approvalStatus === "pending") {
-      return NextResponse.json(
-        {
-          error:
-            "Sua conta está aguardando aprovação do administrador. Tente novamente assim que for liberada.",
-        },
-        { status: 403 }
-      );
+      await createPendingApprovalToken(String(row.id));
+      return NextResponse.json({
+        ok: true,
+        pendingApproval: true,
+        redirectTo: "/aguardando",
+      });
     }
     if (approvalStatus === "rejected") {
       return NextResponse.json(

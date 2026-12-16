@@ -6,12 +6,14 @@ import { ShopProfile } from "@/types/os";
 
 export const ACCESS_COOKIE_NAME = "mandaos_access";
 export const REFRESH_COOKIE_NAME = "mandaos_refresh";
+export const PENDING_COOKIE_NAME = "mandaos_pending";
 // Cookie legado mantido apenas para migração transparente de sessões já abertas
 export const LEGACY_SESSION_COOKIE_NAME = "mandaos_session";
 
 const ACCESS_TTL_SECONDS = 15 * 60; // 15 minutos
 const REFRESH_DAYS = 90; // 90 dias deslizantes com rotação automática
 const REFRESH_MAX_AGE_SECONDS = REFRESH_DAYS * 24 * 60 * 60;
+const PENDING_TTL_SECONDS = 48 * 60 * 60; // 48 horas na sala de espera
 
 export interface AuthenticatedContext {
   user: {
@@ -90,6 +92,82 @@ function verifyAccessToken(
   return { userId, sessionId, expMs };
 }
 
+function getPendingSigningKey(): Buffer {
+  const seed =
+    process.env.WARRANTY_SIGNING_SECRET ||
+    process.env.DATA_ENCRYPTION_KEY ||
+    process.env.ADMIN_SECRET ||
+    "mandaos-local-dev-pending-key";
+  return Buffer.from(
+    crypto.hkdfSync(
+      "sha256",
+      Buffer.from(seed, "utf8"),
+      Buffer.alloc(0),
+      Buffer.from("mandaos:pending-user:v1", "utf8"),
+      32
+    )
+  );
+}
+
+function signPendingToken(userId: string, expMs: number): string {
+  const payload = `wait.${userId}.${expMs}`;
+  const sig = crypto
+    .createHmac("sha256", getPendingSigningKey())
+    .update(payload)
+    .digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+export async function createPendingApprovalToken(userId: string): Promise<void> {
+  const expMs = Date.now() + PENDING_TTL_SECONDS * 1000;
+  const token = signPendingToken(userId, expMs);
+  const cookieStore = await cookies();
+  cookieStore.set(PENDING_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: new Date(expMs),
+    maxAge: PENDING_TTL_SECONDS,
+  });
+}
+
+export async function getPendingApprovalPayload(): Promise<{
+  userId: string;
+  expMs: number;
+} | null> {
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(PENDING_COOKIE_NAME)?.value;
+  if (!raw) return null;
+
+  const lastDot = raw.lastIndexOf(".");
+  if (lastDot <= 0) return null;
+  const payload = raw.slice(0, lastDot);
+  const parts = payload.split(".");
+  if (parts.length !== 3 || parts[0] !== "wait") return null;
+
+  const userId = parts[1];
+  const expMs = Number(parts[2]);
+  if (!userId || !Number.isFinite(expMs) || expMs <= Date.now()) {
+    return null;
+  }
+
+  const expected = signPendingToken(userId, expMs);
+  if (!timingSafeSecretCompare(raw, expected)) return null;
+  return { userId, expMs };
+}
+
+export async function clearPendingApprovalToken(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(PENDING_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
 export async function createSession(
   userId: string,
   meta?: { ip?: string; userAgent?: string }
@@ -142,8 +220,15 @@ export async function createSession(
     maxAge: REFRESH_MAX_AGE_SECONDS,
   });
 
-  // Limpa cookie legado se existir
+  // Limpa cookie legado e desativa o token de espera ao logar com sucesso
   cookieStore.set(LEGACY_SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+  cookieStore.set(PENDING_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
