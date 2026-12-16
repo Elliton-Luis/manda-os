@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import { useOS } from "@/context/OSContext";
-import { DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
+import { DEMO_NICHES, DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
+import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 
 interface DemoLoginButtonProps {
   label?: string;
@@ -108,6 +109,16 @@ export function DemoLoginButton({
           </div>
         </div>
       )}
+
+      <ActionFeedbackOverlay
+        visible={Boolean(loadingNiche)}
+        title="Preparando demonstração..."
+        subtitle={
+          loadingNiche
+            ? `Montando loja e pedidos de exemplo de ${DEMO_NICHES[loadingNiche].label}...`
+            : undefined
+        }
+      />
     </div>
   );
 }

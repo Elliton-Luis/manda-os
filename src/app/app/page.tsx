@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 import { useOS } from "@/context/OSContext";
 import { ORDER_STATUS_META, ServiceOrder } from "@/types/os";
 import {
@@ -606,6 +607,12 @@ export default function DashboardPage() {
           )}
         </section>
       </main>
+
+      <ActionFeedbackOverlay
+        visible={Boolean(sharingId)}
+        title="Preparando envio..."
+        subtitle="Gerando link seguro da nota e abrindo o WhatsApp..."
+      />
     </div>
   );
 }

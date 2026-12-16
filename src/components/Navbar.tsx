@@ -7,14 +7,18 @@ import { ChevronDown, LogOut, Plus, RotateCcw, Settings } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HelpAssistant } from "@/components/HelpAssistant";
-import { DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
+import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
+import { DEMO_NICHES, DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
 
 export function Navbar() {
   const router = useRouter();
   const { shop, user, dbConfigured, logout, refreshSession, loadLocalDemoNiche } =
     useOS();
   const [demoMenuOpen, setDemoMenuOpen] = useState(false);
-  const [switching, setSwitching] = useState(false);
+  const [switchingNiche, setSwitchingNiche] = useState<DemoNicheKey | null>(
+    null
+  );
+  const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isDemoAccount =
@@ -32,12 +36,18 @@ export function Navbar() {
   }, [demoMenuOpen]);
 
   async function handleLogout() {
-    await logout();
-    router.push("/entrar");
+    setLoggingOut(true);
+    try {
+      await logout();
+      router.push("/entrar");
+    } catch {
+      setLoggingOut(false);
+    }
   }
 
   async function handleSwitchDemoNiche(niche: DemoNicheKey) {
-    setSwitching(true);
+    setDemoMenuOpen(false);
+    setSwitchingNiche(niche);
     try {
       const res = await fetch("/api/auth/demo", {
         method: "POST",
@@ -51,11 +61,10 @@ export function Navbar() {
         } else {
           await refreshSession();
         }
-        setDemoMenuOpen(false);
         router.push("/app");
       }
     } finally {
-      setSwitching(false);
+      setSwitchingNiche(null);
     }
   }
 
@@ -98,7 +107,7 @@ export function Navbar() {
                 className="inline-flex items-center gap-1 rounded-md bg-[#f6eedc]/90 px-2 py-0.5 text-[10px] font-semibold text-[#755823] ring-1 ring-[#d8be86]/45 transition hover:bg-[#f6eedc]"
                 title="Trocar ramo ou recriar dados demo"
               >
-                <span>{switching ? "..." : "Demo"}</span>
+                <span>{switchingNiche ? "..." : "Demo"}</span>
                 <ChevronDown className="h-3 w-3" />
               </button>
 
@@ -113,7 +122,7 @@ export function Navbar() {
                       <button
                         key={item.key}
                         type="button"
-                        disabled={switching}
+                        disabled={Boolean(switchingNiche)}
                         onClick={() => handleSwitchDemoNiche(item.key)}
                         className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#1b191a] transition hover:bg-[#1b191a]/[0.06] disabled:opacity-50"
                       >
@@ -161,6 +170,22 @@ export function Navbar() {
       </div>
       </header>
       <HelpAssistant />
+
+      <ActionFeedbackOverlay
+        visible={loggingOut}
+        title="Saindo da conta..."
+        subtitle="Encerrando sua sessão com segurança. Até logo!"
+      />
+
+      <ActionFeedbackOverlay
+        visible={Boolean(switchingNiche)}
+        title="Preparando demonstração..."
+        subtitle={
+          switchingNiche
+            ? `Montando loja e pedidos de exemplo de ${DEMO_NICHES[switchingNiche].label}...`
+            : undefined
+        }
+      />
     </>
   );
 }

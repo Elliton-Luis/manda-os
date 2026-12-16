@@ -10,6 +10,7 @@ import { ShopProfile } from "@/types/os";
 import { formatPhoneInput } from "@/lib/format";
 import { CompressedImage, uploadCompressedImage } from "@/lib/image-compress";
 import { LogoCropModal } from "@/components/LogoCropModal";
+import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 
 export default function ConfiguracoesPage() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function ConfiguracoesPage() {
   const [saved, setSaved] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
 
   function handleLogoSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -90,8 +92,13 @@ export default function ConfiguracoesPage() {
   }
 
   async function handleLogout() {
-    await logout();
-    router.push("/entrar");
+    setLoggingOut(true);
+    try {
+      await logout();
+      router.push("/entrar");
+    } catch {
+      setLoggingOut(false);
+    }
   }
 
   return (
@@ -384,6 +391,12 @@ export default function ConfiguracoesPage() {
           onConfirm={handleLogoCropConfirm}
         />
       )}
+
+      <ActionFeedbackOverlay
+        visible={loggingOut}
+        title="Saindo da conta..."
+        subtitle="Encerrando sua sessão com segurança. Até logo!"
+      />
     </div>
   );
 }

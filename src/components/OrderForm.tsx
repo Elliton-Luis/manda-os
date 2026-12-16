@@ -17,6 +17,7 @@ import {
   formatFileSize,
   uploadCompressedImage,
 } from "@/lib/image-compress";
+import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 
 interface OrderFormProps {
   existingOrder?: ServiceOrder;
@@ -645,6 +646,12 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           {saving ? "Salvando..." : existingOrder ? "Salvar" : "Criar OS"}
         </button>
       </div>
+
+      <ActionFeedbackOverlay
+        visible={saving}
+        title={existingOrder ? "Salvando alterações..." : "Criando seu pedido..."}
+        subtitle="Registrando os dados e atualizando o selo de garantia..."
+      />
     </form>
   );
 }

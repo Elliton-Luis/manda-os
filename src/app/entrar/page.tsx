@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { DemoLoginButton } from "@/components/DemoLoginButton";
+import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 import { useOS } from "@/context/OSContext";
 
 export default function EntrarPage() {
@@ -206,6 +207,14 @@ export default function EntrarPage() {
           </Link>
         </p>
       </div>
+
+      <ActionFeedbackOverlay
+        visible={submitting}
+        title={
+          mode === "login" ? "Entrando na sua loja..." : "Criando sua conta..."
+        }
+        subtitle="Validando seus dados e preparando seus pedidos com segurança..."
+      />
     </div>
   );
 }
