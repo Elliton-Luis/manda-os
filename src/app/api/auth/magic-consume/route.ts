@@ -7,7 +7,7 @@ import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 export async function POST(request: Request) {
   if (!isTursoConfigured()) {
     return NextResponse.json(
-      { error: "Banco Turso não configurado." },
+      { error: "Aguardando conexão." },
       { status: 503 }
     );
   }

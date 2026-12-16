@@ -121,7 +121,7 @@ export default function EntrarPage() {
 
           {!dbConfigured && (
             <div className="mt-4 rounded-lg bg-[#f6eedc]/80 px-3.5 py-2.5 text-xs text-[#755823]">
-              Modo local ativo (Turso ainda não conectado).{" "}
+              Aguardando conexão...{" "}
               <Link href="/app" className="font-semibold underline">
                 Abrir painel demo
               </Link>

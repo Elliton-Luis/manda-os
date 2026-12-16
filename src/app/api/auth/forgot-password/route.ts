@@ -14,7 +14,7 @@ const TOKEN_TTL_MINUTES = 20;
 export async function POST(request: Request) {
   if (!isTursoConfigured()) {
     return NextResponse.json(
-      { error: "Banco Turso não configurado." },
+      { error: "Aguardando conexão." },
       { status: 503 }
     );
   }

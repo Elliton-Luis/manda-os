@@ -21,7 +21,7 @@ const DUMMY_HASH = hashPassword("mandaos-dummy-timing-equalizer-password");
 export async function POST(request: Request) {
   if (!isTursoConfigured()) {
     return NextResponse.json(
-      { error: "Banco Turso ainda não configurado." },
+      { error: "Aguardando conexão." },
       { status: 503 }
     );
   }

@@ -791,7 +791,7 @@ export function AdminClient({
                   : "bg-[#f5e6e8]/85 text-[#7d434a]"
               }`}
             >
-              Turso: {health.turso ? "OK" : "Off"}
+              Banco: {health.turso ? "OK" : "Aguardando conexão"}
             </span>
             <span
               className={`rounded-md px-2 py-0.5 font-medium ${
@@ -800,10 +800,10 @@ export function AdminClient({
                   : "bg-[#f5e6e8]/85 text-[#7d434a]"
               }`}
             >
-              Redis: {health.redis ? "OK" : "Off"}
+              Cache: {health.redis ? "OK" : "Off"}
             </span>
             <span className="rounded-md bg-[#1b191a]/[0.05] px-2 py-0.5 font-medium text-[#5c5758]">
-              R2: {health.r2 ? "Ativo" : "Inline"}
+              Mídia: {health.r2 ? "Bucket" : "Inline"}
             </span>
             <span
               className={`rounded-md px-2 py-0.5 font-medium ${

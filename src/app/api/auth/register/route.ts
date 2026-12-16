@@ -14,7 +14,7 @@ const RESERVED_EMAILS = new Set(["demo@mandaos.com.br"]);
 export async function POST(request: Request) {
   if (!isTursoConfigured()) {
     return NextResponse.json(
-      { error: "Banco Turso ainda não configurado." },
+      { error: "Aguardando conexão." },
       { status: 503 }
     );
   }

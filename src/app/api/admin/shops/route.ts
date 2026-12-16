@@ -204,7 +204,7 @@ export async function PATCH(request: Request) {
 
   if (!isTursoConfigured()) {
     return NextResponse.json(
-      { error: "Turso não configurado." },
+      { error: "Aguardando conexão." },
       { status: 503 }
     );
   }

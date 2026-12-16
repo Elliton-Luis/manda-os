@@ -54,7 +54,7 @@ export async function GET(request: Request) {
 
   if (!isTursoConfigured()) {
     return NextResponse.json(
-      { error: "Turso não configurado." },
+      { error: "Aguardando conexão." },
       { status: 503 }
     );
   }

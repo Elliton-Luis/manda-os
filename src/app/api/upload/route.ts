@@ -14,7 +14,7 @@ export async function POST(request: Request) {
 
   if (!isR2Configured()) {
     return NextResponse.json(
-      { error: "Cloudflare R2 ainda não configurado." },
+      { error: "Armazenamento externo indisponível." },
       { status: 503 }
     );
   }

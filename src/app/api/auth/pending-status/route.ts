@@ -97,7 +97,7 @@ export async function POST(request: Request) {
 
   if (!isTursoConfigured()) {
     return NextResponse.json(
-      { error: "Banco não configurado." },
+      { error: "Aguardando conexão." },
       { status: 503 }
     );
   }
