@@ -107,6 +107,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
                 ...o,
                 shareCode: res.code,
                 ownerToken: res.ownerToken || o.ownerToken,
+                warrantySeal: res.warrantySeal || o.warrantySeal,
               }
             : o
         )
@@ -199,6 +200,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
                 ...o,
                 shareCode: res.code,
                 ownerToken: res.ownerToken || o.ownerToken,
+                warrantySeal: res.warrantySeal || o.warrantySeal,
               }
             : o
         )

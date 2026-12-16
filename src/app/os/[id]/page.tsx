@@ -39,6 +39,7 @@ import {
   SharedOrderRecord,
 } from "@/lib/share";
 import { BrandLogo } from "@/components/BrandLogo";
+import { WarrantyBadge } from "@/components/WarrantyBadge";
 
 function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -569,21 +570,36 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               </div>
             </section>
 
-            {/* Rodapé discreto */}
-            {(order.warrantyDays > 0 || shop.terms) && (
-              <footer className="border-t border-[#1b191a]/[0.07] pt-4 text-xs text-[#5c5758]">
-                {order.warrantyDays > 0 && (
-                  <p className="font-medium text-[#454142]">
-                    Garantia de {order.warrantyDays} dias
-                  </p>
-                )}
-                {shop.terms && (
-                  <p className="mt-1 leading-relaxed text-[#858081]">
-                    {shop.terms}
-                  </p>
-                )}
-              </footer>
-            )}
+            {/* Rodapé discreto + Selo de Garantia não falsificável */}
+            <footer className="border-t border-[#1b191a]/[0.07] pt-4 text-xs text-[#5c5758]">
+              {order.warrantyDays > 0 && (
+                <p className="font-medium text-[#454142]">
+                  Garantia de {order.warrantyDays} dias
+                </p>
+              )}
+              {shop.terms && (
+                <p className="mt-1 leading-relaxed text-[#858081]">
+                  {shop.terms}
+                </p>
+              )}
+
+              <WarrantyBadge
+                order={order}
+                generating={sharing}
+                onGenerateSeal={
+                  !isExternalView
+                    ? async () => {
+                        setSharing(true);
+                        try {
+                          await ensureShareUrl(order);
+                        } finally {
+                          setSharing(false);
+                        }
+                      }
+                    : undefined
+                }
+              />
+            </footer>
           </div>
         </article>
 

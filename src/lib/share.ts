@@ -1,8 +1,9 @@
-import { ServiceOrder, ShopProfile } from "@/types/os";
+import { ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 
 export interface SharedOrderRecord {
   order: Omit<ServiceOrder, "ownerToken">;
   shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+  verified?: boolean;
   updatedAt: string;
 }
 
@@ -11,10 +12,20 @@ export function buildShortShareUrl(origin: string, code: string): string {
   return `${origin}/os/${code}`;
 }
 
+export function buildVerifyUrl(origin: string, code: string): string {
+  if (!origin) return "";
+  return `${origin}/verificar/${code}`;
+}
+
 export async function publishSharedOrder(
   order: ServiceOrder,
   shop: ShopProfile
-): Promise<{ code: string; ownerToken?: string; persistent: boolean } | null> {
+): Promise<{
+  code: string;
+  ownerToken?: string;
+  warrantySeal?: WarrantySeal;
+  persistent: boolean;
+} | null> {
   try {
     const res = await fetch("/api/os", {
       method: "POST",
@@ -30,6 +41,7 @@ export async function publishSharedOrder(
     return (await res.json()) as {
       code: string;
       ownerToken?: string;
+      warrantySeal?: WarrantySeal;
       persistent: boolean;
     };
   } catch {

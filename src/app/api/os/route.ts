@@ -17,6 +17,7 @@ import {
   ServiceOrder,
   ShopProfile,
 } from "@/types/os";
+import { createWarrantySeal } from "@/lib/warranty";
 
 const MAX_BODY_BYTES = 16 * 1024; // 16 KB
 const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
@@ -129,7 +130,15 @@ export async function POST(request: Request) {
       ? rawOrder.status
       : "orcamento";
 
-    const cleanOrder: Omit<ServiceOrder, "ownerToken"> = {
+    const cleanShop = {
+      name: clampStr(rawShop.name, 80),
+      phone: clampStr(rawShop.phone, 20),
+      address: clampStr(rawShop.address, 140),
+      document: clampStr(rawShop.document, 30),
+      terms: clampStr(rawShop.terms, 600),
+    };
+
+    const cleanOrderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       id: clampStr(rawOrder.id, 40),
       shareCode: code,
       number: clampNum(rawOrder.number, 1, 9999999),
@@ -153,15 +162,16 @@ export async function POST(request: Request) {
       assignedTo: clampStr(rawOrder.assignedTo, 60) || undefined,
     };
 
+    const warrantySeal = createWarrantySeal(cleanOrderBase, cleanShop);
+
+    const cleanOrder: Omit<ServiceOrder, "ownerToken"> = {
+      ...cleanOrderBase,
+      warrantySeal,
+    };
+
     const record: StoredShareRecord = {
       order: cleanOrder,
-      shop: {
-        name: clampStr(rawShop.name, 80),
-        phone: clampStr(rawShop.phone, 20),
-        address: clampStr(rawShop.address, 140),
-        document: clampStr(rawShop.document, 30),
-        terms: clampStr(rawShop.terms, 600),
-      },
+      shop: cleanShop,
       ownerTokenHash,
       updatedAt: new Date().toISOString(),
     };
@@ -170,6 +180,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       code,
+      warrantySeal,
       ...(ownerTokenToReturn ? { ownerToken: ownerTokenToReturn } : {}),
       persistent,
     });

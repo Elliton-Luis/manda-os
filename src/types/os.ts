@@ -13,10 +13,18 @@ export interface OrderItem {
   unitPrice: number;
 }
 
+export interface WarrantySeal {
+  authCode: string;
+  signature: string;
+  issuedAt: string;
+  expiresAt?: string;
+}
+
 export interface ServiceOrder {
   id: string;
   shareCode?: string;
   ownerToken?: string;
+  warrantySeal?: WarrantySeal;
   number: number;
   createdAt: string;
   updatedAt: string;

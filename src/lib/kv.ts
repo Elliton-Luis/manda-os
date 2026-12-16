@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { ServiceOrder, ShopProfile } from "@/types/os";
+import { verifyWarrantySeal } from "@/lib/warranty";
 
 export interface StoredShareRecord {
   order: Omit<ServiceOrder, "ownerToken">;
@@ -11,6 +12,7 @@ export interface StoredShareRecord {
 export interface PublicShareRecord {
   order: Omit<ServiceOrder, "ownerToken">;
   shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+  verified: boolean;
   updatedAt: string;
 }
 
@@ -60,12 +62,14 @@ export function maskPhoneForPublic(phone?: string): string {
 }
 
 export function toPublicRecord(record: StoredShareRecord): PublicShareRecord {
+  const verified = verifyWarrantySeal(record.order, record.shop);
   return {
     order: {
       ...record.order,
       customerPhone: maskPhoneForPublic(record.order.customerPhone),
     },
     shop: record.shop,
+    verified,
     updatedAt: record.updatedAt,
   };
 }
