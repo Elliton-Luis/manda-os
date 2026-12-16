@@ -102,6 +102,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [photos, setPhotos] = useState<string[]>(existingOrder?.photos ?? []);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoStatus, setPhotoStatus] = useState("");
+  const [photoWarning, setPhotoWarning] = useState("");
   const [submitError, setSubmitError] = useState("");
 
   const total = calculateTotal({
@@ -151,8 +152,16 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
     e.target.value = "";
     if (!files.length) return;
 
+    setPhotoWarning("");
     const remaining = 3 - photos.length;
-    if (remaining <= 0) return;
+    if (remaining <= 0) {
+      setPhotoWarning("Somente 3 fotos são aceitas.");
+      return;
+    }
+
+    if (files.length > remaining) {
+      setPhotoWarning("Somente 3 fotos são aceitas.");
+    }
 
     setUploadingPhoto(true);
     setPhotoStatus("Comprimindo em 720p...");
@@ -180,6 +189,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   }
 
   function removePhoto(index: number) {
+    setPhotoWarning("");
     setPhotos((prev) => prev.filter((_, i) => i !== index));
   }
 
@@ -482,7 +492,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
 
         {/* Fotos 720p (opcional, até 3) */}
         <div className="border-t border-[#1b191a]/[0.06] pt-4">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Camera className="h-3.5 w-3.5 text-[#858081]" />
               <span className="text-xs text-[#858081]">
@@ -495,20 +505,50 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               )}
             </div>
 
-            {photos.length < 3 && (
-              <label className="btn-glass cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]">
-                {uploadingPhoto ? "Enviando..." : "Adicionar foto"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  disabled={uploadingPhoto}
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                />
-              </label>
-            )}
+            <div className="flex items-center gap-1.5">
+              {photos.length >= 3 ? (
+                <button
+                  type="button"
+                  onClick={() => setPhotoWarning("Somente 3 fotos são aceitas.")}
+                  className="btn-glass rounded-md px-2.5 py-1 text-[11px] font-medium text-[#858081]"
+                >
+                  Limite atingido (3/3)
+                </button>
+              ) : (
+                <>
+                  <label className="btn-ink inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold">
+                    <Camera className="h-3 w-3" />
+                    <span>{uploadingPhoto ? "Enviando..." : "Tirar foto"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={uploadingPhoto}
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <label className="btn-glass cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]">
+                    {uploadingPhoto ? "..." : "Galeria"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploadingPhoto}
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </>
+              )}
+            </div>
           </div>
+
+          {photoWarning && (
+            <p className="mt-2 rounded-lg bg-[#f5e6e8]/90 px-3 py-1.5 text-xs font-medium text-[#7d434a]">
+              {photoWarning}
+            </p>
+          )}
 
           {photos.length > 0 && (
             <div className="mt-3 grid grid-cols-3 gap-2">
