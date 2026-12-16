@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, ImagePlus, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ImagePlus, LogOut, Plus, RotateCcw, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
 import { ShopProfile } from "@/types/os";
@@ -13,7 +13,7 @@ import { LogoCropModal } from "@/components/LogoCropModal";
 
 export default function ConfiguracoesPage() {
   const router = useRouter();
-  const { shop, updateShop, resetDemoData, dbConfigured, needsAuth } = useOS();
+  const { shop, user, logout, updateShop, resetDemoData, dbConfigured, needsAuth } = useOS();
   const [form, setForm] = useState<ShopProfile>({
     ...shop,
     technicians: shop.technicians?.length ? shop.technicians : [],
@@ -87,6 +87,11 @@ export default function ConfiguracoesPage() {
       resetDemoData();
       window.location.href = "/app";
     }
+  }
+
+  async function handleLogout() {
+    await logout();
+    router.push("/entrar");
   }
 
   return (
@@ -333,7 +338,16 @@ export default function ConfiguracoesPage() {
           </section>
 
           <div className="flex items-center justify-between gap-3 pt-2">
-            {!dbConfigured ? (
+            {user ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#7d434a]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sair da conta ({user.email})</span>
+              </button>
+            ) : !dbConfigured ? (
               <button
                 type="button"
                 onClick={handleReset}

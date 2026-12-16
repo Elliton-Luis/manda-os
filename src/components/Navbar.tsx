@@ -141,11 +141,12 @@ export function Navbar() {
             <button
               type="button"
               onClick={handleLogout}
-              className="btn-glass flex h-9 w-9 items-center justify-center rounded-lg"
-              title={`Sair (${user.email})`}
+              className="btn-glass inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#5c5758] hover:text-[#7d434a]"
+              title={`Sair da conta (${user.email})`}
               aria-label="Sair da conta"
             >
-              <LogOut className="h-4 w-4 text-[#494546]" />
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sair</span>
             </button>
           )}
 
