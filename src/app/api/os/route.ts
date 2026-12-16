@@ -184,9 +184,15 @@ export async function POST(request: Request) {
       discount: clampNum(rawOrder.discount, 0, 10000000),
       warrantyDays: clampNum(rawOrder.warrantyDays, 0, 3650),
       paid: Boolean(rawOrder.paid),
-      paymentMethod: rawOrder.paid
-        ? clampStr(rawOrder.paymentMethod, 40) || undefined
-        : undefined,
+      paymentMethod: clampStr(rawOrder.paymentMethod, 40) || undefined,
+      installments:
+        rawOrder.paymentMethod === "Cartão de Crédito"
+          ? clampNum(rawOrder.installments, 1, 24)
+          : undefined,
+      cardFeePercent:
+        rawOrder.paymentMethod === "Cartão de Crédito"
+          ? clampNum(rawOrder.cardFeePercent, 0, 100)
+          : undefined,
       assignedTo: clampStr(rawOrder.assignedTo, 60) || undefined,
       photos: photos.length > 0 ? photos : undefined,
     };

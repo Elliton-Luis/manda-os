@@ -65,6 +65,7 @@ export async function ensureSchema(): Promise<Client> {
           default_warranty_days INTEGER NOT NULL DEFAULT 90,
           terms TEXT NOT NULL DEFAULT '',
           technicians_json TEXT NOT NULL DEFAULT '[]',
+          card_rates_json TEXT NOT NULL DEFAULT '{}',
           logo_url TEXT,
           plan_status TEXT NOT NULL DEFAULT 'trial',
           paid_until TEXT,
@@ -90,6 +91,8 @@ export async function ensureSchema(): Promise<Client> {
           warranty_days INTEGER NOT NULL DEFAULT 90,
           paid INTEGER NOT NULL DEFAULT 0,
           payment_method TEXT,
+          installments INTEGER,
+          card_fee_percent REAL,
           assigned_to TEXT,
           estimated_delivery TEXT,
           warranty_seal_json TEXT,
@@ -131,6 +134,27 @@ export async function ensureSchema(): Promise<Client> {
       }
       try {
         await db.execute("ALTER TABLE shops ADD COLUMN paid_until TEXT");
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute(
+          "ALTER TABLE shops ADD COLUMN card_rates_json TEXT NOT NULL DEFAULT '{}'"
+        );
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute(
+          "ALTER TABLE service_orders ADD COLUMN installments INTEGER"
+        );
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute(
+          "ALTER TABLE service_orders ADD COLUMN card_fee_percent REAL"
+        );
       } catch {
         // coluna já existe
       }
@@ -210,6 +234,16 @@ export function rowToShop(row: Record<string, unknown>): ShopProfile & { id: str
     technicians = [];
   }
 
+  let cardRates: Record<string, number> = {};
+  try {
+    const parsedRates = JSON.parse(String(row.card_rates_json || "{}"));
+    if (parsedRates && typeof parsedRates === "object") {
+      cardRates = parsedRates as Record<string, number>;
+    }
+  } catch {
+    cardRates = {};
+  }
+
   return {
     id: String(row.id),
     name: String(row.name || ""),
@@ -221,6 +255,7 @@ export function rowToShop(row: Record<string, unknown>): ShopProfile & { id: str
     terms: String(row.terms || ""),
     accentColor: "slate",
     technicians,
+    cardRates,
     logoUrl: row.logo_url ? String(row.logo_url) : undefined,
   };
 }
@@ -267,6 +302,14 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
     warrantyDays: Number(row.warranty_days ?? 0),
     paid: Boolean(Number(row.paid ?? 0)),
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
+    installments:
+      row.installments !== null && row.installments !== undefined
+        ? Number(row.installments)
+        : undefined,
+    cardFeePercent:
+      row.card_fee_percent !== null && row.card_fee_percent !== undefined
+        ? Number(row.card_fee_percent)
+        : undefined,
     assignedTo: row.assigned_to ? String(row.assigned_to) : undefined,
     estimatedDelivery: row.estimated_delivery
       ? String(row.estimated_delivery)

@@ -11,7 +11,12 @@ import {
   OrderStatus,
   ServiceOrder,
 } from "@/types/os";
-import { calculateTotal, formatCurrency, formatPhoneInput } from "@/lib/format";
+import {
+  calculateInstallmentValue,
+  calculateTotal,
+  formatCurrency,
+  formatPhoneInput,
+} from "@/lib/format";
 import {
   compressImageClientSide,
   formatFileSize,
@@ -73,7 +78,13 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   );
   const [paid, setPaid] = useState<boolean>(existingOrder?.paid ?? false);
   const [paymentMethod, setPaymentMethod] = useState<string>(
-    existingOrder?.paymentMethod ?? "PIX"
+    existingOrder?.paymentMethod ?? ""
+  );
+  const [installments, setInstallments] = useState<number>(
+    existingOrder?.installments ?? 1
+  );
+  const [cardFeePercent, setCardFeePercent] = useState<number>(
+    existingOrder?.cardFeePercent ?? 0
   );
   const [items, setItems] = useState<OrderItem[]>(
     existingOrder?.items?.length ? existingOrder.items : [INITIAL_EMPTY_ITEM]
@@ -93,7 +104,35 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [photoStatus, setPhotoStatus] = useState("");
   const [submitError, setSubmitError] = useState("");
 
-  const total = calculateTotal({ items, discount });
+  const total = calculateTotal({
+    items,
+    discount,
+    paymentMethod: paymentMethod || undefined,
+    cardFeePercent,
+  });
+  const installmentValue = calculateInstallmentValue({
+    items,
+    discount,
+    paymentMethod: paymentMethod || undefined,
+    cardFeePercent,
+    installments,
+  });
+
+  function handlePaymentMethodChange(nextMethod: string) {
+    setPaymentMethod(nextMethod);
+    if (nextMethod === "Cartão de Crédito") {
+      const rate = shop.cardRates?.[String(installments)];
+      if (rate !== undefined) setCardFeePercent(rate);
+    }
+  }
+
+  function handleInstallmentsChange(nextCount: number) {
+    setInstallments(nextCount);
+    const rate = shop.cardRates?.[String(nextCount)];
+    if (rate !== undefined) {
+      setCardFeePercent(rate);
+    }
+  }
 
   function updateItem(id: string, patch: Partial<OrderItem>) {
     setItems((prev) =>
@@ -171,7 +210,11 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         warrantyDays: Math.max(0, Number(warrantyDays) || 0),
         discount: Math.max(0, Number(discount) || 0),
         paid,
-        paymentMethod: paid ? paymentMethod : undefined,
+        paymentMethod: paymentMethod || undefined,
+        installments:
+          paymentMethod === "Cartão de Crédito" ? installments : undefined,
+        cardFeePercent:
+          paymentMethod === "Cartão de Crédito" ? cardFeePercent : undefined,
         assignedTo: assignedTo.trim() || undefined,
         photos: photos.length > 0 ? photos : undefined,
         items: cleanedItems,
@@ -359,7 +402,11 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <span className="text-xs text-[#858081]">Total estimado</span>
+            <span className="text-xs text-[#858081]">
+              {paymentMethod === "Cartão de Crédito" && installments > 1
+                ? `${installments}x de ${formatCurrency(installmentValue)}`
+                : "Total estimado"}
+            </span>
             <span className="text-lg font-semibold text-[#1b191a]">
               {formatCurrency(total)}
             </span>
@@ -597,28 +644,84 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#454142]">
-                <input
-                  type="checkbox"
-                  checked={paid}
-                  onChange={(e) => setPaid(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#201d1e]"
-                />
-                Já foi pago
-              </label>
+            <div className="space-y-3 border-t border-[#1b191a]/[0.06] pt-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex-1 min-w-[160px]">
+                  <label className="block text-xs font-medium text-[#5c5758]">
+                    Forma de pagamento
+                  </label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => handlePaymentMethodChange(e.target.value)}
+                    className="glass-input mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs"
+                  >
+                    <option value="">A combinar</option>
+                    <option value="PIX">PIX</option>
+                    <option value="Cartão de Crédito">Cartão de Crédito</option>
+                    <option value="Cartão de Débito">Cartão de Débito</option>
+                    <option value="Dinheiro">Dinheiro</option>
+                  </select>
+                </div>
 
-              {paid && (
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="glass-input rounded-lg px-3.5 py-1.5 text-xs"
-                >
-                  <option value="PIX">PIX</option>
-                  <option value="Cartão de Crédito">Cartão de Crédito</option>
-                  <option value="Cartão de Débito">Cartão de Débito</option>
-                  <option value="Dinheiro">Dinheiro</option>
-                </select>
+                <label className="mt-5 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#454142]">
+                  <input
+                    type="checkbox"
+                    checked={paid}
+                    onChange={(e) => setPaid(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[#201d1e]"
+                  />
+                  Já foi pago
+                </label>
+              </div>
+
+              {paymentMethod === "Cartão de Crédito" && (
+                <div className="grid gap-3 rounded-lg bg-[#1b191a]/[0.03] p-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#5c5758]">
+                      Parcelas no crédito
+                    </label>
+                    <select
+                      value={installments}
+                      onChange={(e) =>
+                        handleInstallmentsChange(Number(e.target.value))
+                      }
+                      className="glass-input mt-1 w-full rounded-lg px-3 py-2 text-xs"
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                        <option key={n} value={n}>
+                          {n}x
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#5c5758]">
+                      Taxa da maquininha (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={cardFeePercent || ""}
+                      onChange={(e) =>
+                        setCardFeePercent(
+                          Math.max(0, Math.min(100, Number(e.target.value) || 0))
+                        )
+                      }
+                      placeholder="0%"
+                      className="glass-input mt-1 w-full rounded-lg px-3 py-2 text-xs"
+                    />
+                  </div>
+
+                  <p className="text-xs font-medium text-[#1b191a] sm:col-span-2">
+                    {installments}x de {formatCurrency(installmentValue)}
+                    {cardFeePercent > 0
+                      ? ` · Total com taxa (${cardFeePercent}%): ${formatCurrency(total)}`
+                      : " (sem juros)"}
+                  </p>
+                </div>
               )}
             </div>
           </div>

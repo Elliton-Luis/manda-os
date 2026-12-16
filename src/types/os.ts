@@ -41,6 +41,8 @@ export interface ServiceOrder {
   warrantyDays: number;
   paid: boolean;
   paymentMethod?: string;
+  installments?: number;
+  cardFeePercent?: number;
   assignedTo?: string;
   photos?: string[];
 }
@@ -58,6 +60,7 @@ export interface ShopProfile {
   accentColor: AccentColorKey;
   technicians: string[];
   logoUrl?: string;
+  cardRates?: Record<string, number>;
 }
 
 export const ORDER_STATUS_META: Record<

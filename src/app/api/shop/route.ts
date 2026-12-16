@@ -52,6 +52,25 @@ export async function PUT(request: Request) {
           .filter(Boolean)
           .slice(0, 50)
       : [];
+    const cardRates: Record<string, number> = {};
+    if (body.cardRates && typeof body.cardRates === "object") {
+      for (const [k, v] of Object.entries(
+        body.cardRates as Record<string, unknown>
+      )) {
+        const inst = Number(k);
+        const pct = Number(v);
+        if (
+          Number.isInteger(inst) &&
+          inst >= 1 &&
+          inst <= 24 &&
+          Number.isFinite(pct) &&
+          pct >= 0 &&
+          pct <= 100
+        ) {
+          cardRates[String(inst)] = Math.round(pct * 100) / 100;
+        }
+      }
+    }
     const logoUrl = sanitizeImageUrl(body.logoUrl);
 
     const db = await ensureSchema();
@@ -63,7 +82,7 @@ export async function PUT(request: Request) {
         UPDATE shops
         SET name = ?, tagline = ?, phone = ?, address = ?, document = ?,
             default_warranty_days = ?, terms = ?, technicians_json = ?,
-            logo_url = ?, updated_at = ?
+            card_rates_json = ?, logo_url = ?, updated_at = ?
         WHERE id = ? AND user_id = ?
       `,
       args: [
@@ -75,6 +94,7 @@ export async function PUT(request: Request) {
         defaultWarrantyDays,
         terms,
         JSON.stringify(technicians),
+        JSON.stringify(cardRates),
         logoUrl,
         nowIso,
         auth.shop.id,

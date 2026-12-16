@@ -39,10 +39,52 @@ export function calculateSubtotal(order: Pick<ServiceOrder, "items">): number {
 }
 
 export function calculateTotal(
-  order: Pick<ServiceOrder, "items" | "discount">
+  order: Pick<
+    ServiceOrder,
+    "items" | "discount" | "paymentMethod" | "cardFeePercent"
+  >
 ): number {
-  const subtotal = calculateSubtotal(order);
-  return Math.max(0, subtotal - (Number(order.discount) || 0));
+  const base = Math.max(
+    0,
+    calculateSubtotal(order) - (Number(order.discount) || 0)
+  );
+  if (
+    order.paymentMethod === "Cartão de Crédito" &&
+    Number(order.cardFeePercent) > 0
+  ) {
+    return base * (1 + Number(order.cardFeePercent) / 100);
+  }
+  return base;
+}
+
+export function calculateCardFeeAmount(
+  order: Pick<
+    ServiceOrder,
+    "items" | "discount" | "paymentMethod" | "cardFeePercent"
+  >
+): number {
+  const base = Math.max(
+    0,
+    calculateSubtotal(order) - (Number(order.discount) || 0)
+  );
+  if (
+    order.paymentMethod === "Cartão de Crédito" &&
+    Number(order.cardFeePercent) > 0
+  ) {
+    return base * (Number(order.cardFeePercent) / 100);
+  }
+  return 0;
+}
+
+export function calculateInstallmentValue(
+  order: Pick<
+    ServiceOrder,
+    "items" | "discount" | "paymentMethod" | "cardFeePercent" | "installments"
+  >
+): number {
+  const total = calculateTotal(order);
+  const count = Math.max(1, Number(order.installments) || 1);
+  return total / count;
 }
 
 export function sanitizePhone(phone: string): string {
@@ -76,10 +118,15 @@ export function buildWhatsAppMessage(
   const total = calculateTotal(order);
   const statusLabel = ORDER_STATUS_META[order.status].shortLabel;
   const paymentTag = order.paid ? " · Pago" : "";
+  const installmentTag =
+    order.paymentMethod === "Cartão de Crédito" &&
+    (order.installments || 1) > 1
+      ? ` · ${order.installments}x de ${formatCurrency(calculateInstallmentValue(order))}`
+      : "";
 
   const lines = [
     `Olá, ${firstName}! Segue sua *OS ${formatOrderNumber(order.number)}* (${shop.name}):`,
-    `${order.itemTitle} · *${formatCurrency(total)}* (${statusLabel}${paymentTag})`,
+    `${order.itemTitle} · *${formatCurrency(total)}*${installmentTag} (${statusLabel}${paymentTag})`,
   ];
 
   if (publicUrl) {

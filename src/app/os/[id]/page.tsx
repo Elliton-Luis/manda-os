@@ -28,6 +28,8 @@ import {
 import {
   buildWhatsAppMessage,
   buildWhatsAppUrl,
+  calculateCardFeeAmount,
+  calculateInstallmentValue,
   calculateSubtotal,
   calculateTotal,
   formatCurrency,
@@ -197,7 +199,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     : "";
 
   const subtotal = calculateSubtotal(order);
+  const cardFeeAmount = calculateCardFeeAmount(order);
   const total = calculateTotal(order);
+  const installmentValue = calculateInstallmentValue(order);
   const statusMeta = ORDER_STATUS_META[order.status];
 
   async function handleCopyLink() {
@@ -715,17 +719,25 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               )}
 
               <div className="mt-4 space-y-1 pt-2">
+                {(order.discount > 0 || cardFeeAmount > 0) && (
+                  <div className="flex justify-between text-xs text-[#5c5758]">
+                    <span>Subtotal</span>
+                    <span>{formatCurrency(subtotal)}</span>
+                  </div>
+                )}
                 {order.discount > 0 && (
-                  <>
-                    <div className="flex justify-between text-xs text-[#5c5758]">
-                      <span>Subtotal</span>
-                      <span>{formatCurrency(subtotal)}</span>
-                    </div>
-                    <div className="flex justify-between text-xs text-[#5c5758]">
-                      <span>Desconto</span>
-                      <span>- {formatCurrency(order.discount)}</span>
-                    </div>
-                  </>
+                  <div className="flex justify-between text-xs text-[#5c5758]">
+                    <span>Desconto</span>
+                    <span>- {formatCurrency(order.discount)}</span>
+                  </div>
+                )}
+                {cardFeeAmount > 0 && (
+                  <div className="flex justify-between text-xs text-[#5c5758]">
+                    <span>
+                      Taxa maquininha ({order.cardFeePercent}%)
+                    </span>
+                    <span>+ {formatCurrency(cardFeeAmount)}</span>
+                  </div>
                 )}
                 <div className="flex items-baseline justify-between pt-1">
                   <span className="text-xs font-medium uppercase tracking-wider text-[#858081]">
@@ -735,6 +747,13 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                     {formatCurrency(total)}
                   </span>
                 </div>
+                {order.paymentMethod === "Cartão de Crédito" &&
+                  (order.installments || 1) >= 1 && (
+                    <p className="text-right text-xs font-medium text-[#5c5758]">
+                      Cartão de Crédito · {order.installments || 1}x de{" "}
+                      {formatCurrency(installmentValue)}
+                    </p>
+                  )}
               </div>
             </section>
 

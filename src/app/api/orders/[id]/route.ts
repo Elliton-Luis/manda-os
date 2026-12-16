@@ -86,6 +86,21 @@ export async function PATCH(
         : current.status;
 
     const nextPaid = body.paid !== undefined ? Boolean(body.paid) : current.paid;
+    const nextPaymentMethod =
+      body.paymentMethod !== undefined
+        ? clampStr(body.paymentMethod, 40) || undefined
+        : current.paymentMethod;
+    const isCredit = nextPaymentMethod === "Cartão de Crédito";
+    const nextInstallments = isCredit
+      ? body.installments !== undefined
+        ? clampNum(body.installments, 1, 24)
+        : current.installments || 1
+      : undefined;
+    const nextCardFeePercent = isCredit
+      ? body.cardFeePercent !== undefined
+        ? clampNum(body.cardFeePercent, 0, 100)
+        : current.cardFeePercent || 0
+      : undefined;
 
     const orderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       id: current.id,
@@ -129,11 +144,9 @@ export async function PATCH(
           ? clampNum(body.warrantyDays, 0, 3650)
           : current.warrantyDays,
       paid: nextPaid,
-      paymentMethod: nextPaid
-        ? body.paymentMethod !== undefined
-          ? clampStr(body.paymentMethod, 40) || undefined
-          : current.paymentMethod || "PIX"
-        : undefined,
+      paymentMethod: nextPaymentMethod,
+      installments: nextInstallments,
+      cardFeePercent: nextCardFeePercent,
       assignedTo:
         body.assignedTo !== undefined
           ? clampStr(body.assignedTo, 60) || undefined
@@ -162,6 +175,7 @@ export async function PATCH(
             item_title = ?, item_details = ?, reported_issue = ?,
             technical_notes = ?, items_json = ?, discount = ?,
             warranty_days = ?, paid = ?, payment_method = ?,
+            installments = ?, card_fee_percent = ?,
             assigned_to = ?, estimated_delivery = ?,
             warranty_seal_json = ?, photos_json = ?, updated_at = ?
         WHERE id = ? AND shop_id = ?
@@ -179,6 +193,8 @@ export async function PATCH(
         updatedOrder.warrantyDays,
         updatedOrder.paid ? 1 : 0,
         updatedOrder.paymentMethod ?? null,
+        updatedOrder.installments ?? null,
+        updatedOrder.cardFeePercent ?? null,
         updatedOrder.assignedTo ?? null,
         updatedOrder.estimatedDelivery ?? null,
         JSON.stringify(warrantySeal),

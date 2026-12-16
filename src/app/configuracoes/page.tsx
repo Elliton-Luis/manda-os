@@ -22,6 +22,7 @@ export default function ConfiguracoesPage() {
   const [newTech, setNewTech] = useState("");
   const [saved, setSaved] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [showCardRates, setShowCardRates] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
@@ -339,6 +340,66 @@ export default function ConfiguracoesPage() {
                     }
                     className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
                   />
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Taxas da maquininha (Cartão de Crédito) */}
+          <section className="glass-panel rounded-xl">
+            <button
+              type="button"
+              onClick={() => setShowCardRates((v) => !v)}
+              className="flex w-full items-center justify-between px-5 py-4 text-left text-xs font-medium text-[#5c5758] transition hover:text-[#1b191a]"
+            >
+              <span>Taxas da maquininha (Cartão de Crédito · 1x a 12x)</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${
+                  showCardRates ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {showCardRates && (
+              <div className="space-y-3 border-t border-[#1b191a]/[0.06] px-5 pb-5 pt-4">
+                <p className="text-[11px] text-[#858081]">
+                  Coloque a porcentagem (%) que sua maquininha cobra por parcela.
+                  Deixe 0 ou vazio para sem juros.
+                </p>
+
+                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => {
+                    const currentVal = form.cardRates?.[String(n)];
+                    return (
+                      <div key={n}>
+                        <label className="block text-[11px] font-medium text-[#5c5758]">
+                          {n}x (%)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.01"
+                          value={currentVal ?? ""}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const nextRates = { ...(form.cardRates || {}) };
+                            if (raw === "") {
+                              delete nextRates[String(n)];
+                            } else {
+                              nextRates[String(n)] = Math.max(
+                                0,
+                                Math.min(100, Number(raw) || 0)
+                              );
+                            }
+                            setForm({ ...form, cardRates: nextRates });
+                          }}
+                          placeholder="0"
+                          className="glass-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

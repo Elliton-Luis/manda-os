@@ -146,7 +146,14 @@ export async function POST(request: Request) {
       3650
     );
     const paid = Boolean(body.paid);
-    const paymentMethod = paid ? clampStr(body.paymentMethod, 40) || undefined : undefined;
+    const paymentMethod = clampStr(body.paymentMethod, 40) || undefined;
+    const isCredit = paymentMethod === "Cartão de Crédito";
+    const installments = isCredit
+      ? clampNum(body.installments, 1, 24)
+      : undefined;
+    const cardFeePercent = isCredit
+      ? clampNum(body.cardFeePercent, 0, 100)
+      : undefined;
     const customerPhone = clampStr(body.customerPhone, 20);
     const itemDetails = clampStr(body.itemDetails, 160) || undefined;
     const technicalNotes = clampStr(body.technicalNotes, 500) || undefined;
@@ -173,6 +180,8 @@ export async function POST(request: Request) {
       warrantyDays,
       paid,
       paymentMethod,
+      installments,
+      cardFeePercent,
       assignedTo,
       photos: photos.length > 0 ? photos : undefined,
     };
@@ -186,9 +195,9 @@ export async function POST(request: Request) {
           id, shop_id, share_code, number, status,
           customer_name, customer_phone, item_title, item_details,
           reported_issue, technical_notes, items_json, discount,
-          warranty_days, paid, payment_method, assigned_to,
-          estimated_delivery, warranty_seal_json, photos_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          warranty_days, paid, payment_method, installments, card_fee_percent,
+          assigned_to, estimated_delivery, warranty_seal_json, photos_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         id,
@@ -207,6 +216,8 @@ export async function POST(request: Request) {
         warrantyDays,
         paid ? 1 : 0,
         paymentMethod ?? null,
+        installments ?? null,
+        cardFeePercent ?? null,
         assignedTo ?? null,
         estimatedDelivery ?? null,
         JSON.stringify(warrantySeal),
