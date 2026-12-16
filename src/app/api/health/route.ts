@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { pingRedis } from "@/lib/kv";
+import { pingTurso } from "@/lib/db";
 
 export async function GET() {
-  const status = await pingRedis();
-  return NextResponse.json(status, {
-    status: status.pingOk ? 200 : 503,
-  });
+  const [redis, turso] = await Promise.all([pingRedis(), pingTurso()]);
+  const ok = redis.pingOk || turso.pingOk;
+
+  return NextResponse.json(
+    {
+      redis,
+      turso,
+    },
+    { status: ok ? 200 : 503 }
+  );
 }

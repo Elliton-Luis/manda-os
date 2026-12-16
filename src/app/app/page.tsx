@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronRight,
@@ -34,7 +35,14 @@ function toLocalDateStr(date: Date): string {
 }
 
 export default function DashboardPage() {
-  const { orders, shop, ensureShareUrl } = useOS();
+  const router = useRouter();
+  const { orders, shop, ensureShareUrl, needsAuth } = useOS();
+
+  useEffect(() => {
+    if (needsAuth) {
+      router.replace("/entrar");
+    }
+  }, [needsAuth, router]);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<SimpleTab>("abertas");
   const [showSummary, setShowSummary] = useState(false);

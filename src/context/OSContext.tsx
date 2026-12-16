@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { OrderStatus, ServiceOrder, ShopProfile } from "@/types/os";
 import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
 import { buildShortShareUrl, publishSharedOrder } from "@/lib/share";
@@ -16,18 +22,28 @@ export type NewOrderInput = Omit<
   "id" | "number" | "createdAt" | "updatedAt"
 >;
 
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
 interface OSContextValue {
   orders: ServiceOrder[];
   shop: ShopProfile;
   hydrated: boolean;
-  createOrder: (input: NewOrderInput) => ServiceOrder;
-  updateOrder: (id: string, input: Partial<NewOrderInput>) => void;
-  updateOrderStatus: (id: string, status: OrderStatus) => void;
-  toggleOrderPaid: (id: string, paymentMethod?: string) => void;
-  deleteOrder: (id: string) => void;
+  dbConfigured: boolean;
+  user: AuthUser | null;
+  needsAuth: boolean;
+  createOrder: (input: NewOrderInput) => Promise<ServiceOrder>;
+  updateOrder: (id: string, input: Partial<NewOrderInput>) => Promise<void>;
+  updateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
+  toggleOrderPaid: (id: string, paymentMethod?: string) => Promise<void>;
+  deleteOrder: (id: string) => Promise<void>;
   getOrderById: (idOrCode: string) => ServiceOrder | undefined;
   ensureShareUrl: (order: ServiceOrder) => Promise<string>;
-  updateShop: (profile: ShopProfile) => void;
+  updateShop: (profile: ShopProfile) => Promise<void>;
+  refreshSession: () => Promise<void>;
+  logout: () => Promise<void>;
   resetDemoData: () => void;
 }
 
@@ -38,8 +54,13 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   const [shop, setShop] = useState<ShopProfile>(DEFAULT_SHOP);
   const [nextNumber, setNextNumber] = useState<number>(1005);
   const [hydrated, setHydrated] = useState(false);
+  const [dbConfigured, setDbConfigured] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
 
-  useEffect(() => {
+  const isCloudMode = dbConfigured && Boolean(user);
+  const needsAuth = hydrated && dbConfigured && !user;
+
+  const loadLocalData = useCallback(() => {
     try {
       const savedOrders = localStorage.getItem(STORAGE_KEYS.orders);
       const savedShop = localStorage.getItem(STORAGE_KEYS.shop);
@@ -47,9 +68,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
 
       if (savedOrders) {
         const parsed = JSON.parse(savedOrders) as ServiceOrder[];
-        if (Array.isArray(parsed)) {
-          setOrders(parsed);
-        }
+        if (Array.isArray(parsed)) setOrders(parsed);
       }
       if (savedShop) {
         const parsedShop = JSON.parse(savedShop) as ShopProfile;
@@ -64,40 +83,88 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch {
-      // Fallback to seed data on storage error
-    } finally {
-      setHydrated(true);
+      // Fallback to seed data
     }
   }, []);
 
+  const refreshSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) {
+        loadLocalData();
+        setHydrated(true);
+        return;
+      }
+
+      const data = (await res.json()) as {
+        dbConfigured: boolean;
+        user: AuthUser | null;
+        shop: ShopProfile | null;
+      };
+
+      setDbConfigured(Boolean(data.dbConfigured));
+      setUser(data.user ?? null);
+
+      if (data.dbConfigured && data.user) {
+        if (data.shop) setShop({ ...DEFAULT_SHOP, ...data.shop });
+        const ordersRes = await fetch("/api/orders", { cache: "no-store" });
+        if (ordersRes.ok) {
+          const ordersData = (await ordersRes.json()) as {
+            orders: ServiceOrder[];
+          };
+          setOrders(ordersData.orders || []);
+        } else {
+          setOrders([]);
+        }
+      } else if (!data.dbConfigured) {
+        loadLocalData();
+      } else {
+        // Turso configurado mas não logado
+        setOrders([]);
+      }
+    } catch {
+      loadLocalData();
+    } finally {
+      setHydrated(true);
+    }
+  }, [loadLocalData]);
+
   useEffect(() => {
-    if (!hydrated) return;
+    void refreshSession();
+  }, [refreshSession]);
+
+  // Persiste no localStorage apenas no modo local (sem Turso)
+  useEffect(() => {
+    if (!hydrated || dbConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
     } catch {
-      // ignore quota errors
+      // ignore
     }
-  }, [orders, hydrated]);
+  }, [orders, hydrated, dbConfigured]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || dbConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEYS.shop, JSON.stringify(shop));
     } catch {
-      // ignore quota errors
+      // ignore
     }
-  }, [shop, hydrated]);
+  }, [shop, hydrated, dbConfigured]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || dbConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEYS.nextNumber, String(nextNumber));
     } catch {
-      // ignore quota errors
+      // ignore
     }
-  }, [nextNumber, hydrated]);
+  }, [nextNumber, hydrated, dbConfigured]);
 
-  function syncOrderInBackground(order: ServiceOrder, currentShop: ShopProfile) {
+  function syncLocalOrderInBackground(
+    order: ServiceOrder,
+    currentShop: ShopProfile
+  ) {
     void publishSharedOrder(order, currentShop).then((res) => {
       if (!res?.code) return;
       setOrders((prev) =>
@@ -116,13 +183,31 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   }
 
   function generateInternalId(): string {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.randomUUID === "function"
+    ) {
       return crypto.randomUUID();
     }
     return `os-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   }
 
-  function createOrder(input: NewOrderInput): ServiceOrder {
+  async function createOrder(input: NewOrderInput): Promise<ServiceOrder> {
+    if (isCloudMode) {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error || "Erro ao criar ordem.");
+      }
+      const data = (await res.json()) as { order: ServiceOrder };
+      setOrders((prev) => [data.order, ...prev]);
+      return data.order;
+    }
+
     const nowIso = new Date().toISOString();
     const num = nextNumber;
     const newOrder: ServiceOrder = {
@@ -134,11 +219,24 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
     };
     setOrders((prev) => [newOrder, ...prev]);
     setNextNumber((prev) => prev + 1);
-    syncOrderInBackground(newOrder, shop);
+    syncLocalOrderInBackground(newOrder, shop);
     return newOrder;
   }
 
-  function updateOrder(id: string, input: Partial<NewOrderInput>) {
+  async function updateOrder(id: string, input: Partial<NewOrderInput>) {
+    if (isCloudMode) {
+      const res = await fetch(`/api/orders/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { order: ServiceOrder };
+        setOrders((prev) => prev.map((o) => (o.id === id ? data.order : o)));
+      }
+      return;
+    }
+
     const nowIso = new Date().toISOString();
     setOrders((prev) =>
       prev.map((order) => {
@@ -149,40 +247,35 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
           updatedAt: nowIso,
         };
         if (updated.shareCode && updated.ownerToken) {
-          syncOrderInBackground(updated, shop);
+          syncLocalOrderInBackground(updated, shop);
         }
         return updated;
       })
     );
   }
 
-  function updateOrderStatus(id: string, status: OrderStatus) {
-    updateOrder(id, { status });
+  async function updateOrderStatus(id: string, status: OrderStatus) {
+    await updateOrder(id, { status });
   }
 
-  function toggleOrderPaid(id: string, paymentMethod?: string) {
-    const nowIso = new Date().toISOString();
-    setOrders((prev) =>
-      prev.map((order) => {
-        if (order.id !== id) return order;
-        const nextPaid = !order.paid;
-        const updated: ServiceOrder = {
-          ...order,
-          paid: nextPaid,
-          paymentMethod: nextPaid
-            ? paymentMethod || order.paymentMethod || "PIX"
-            : undefined,
-          updatedAt: nowIso,
-        };
-        if (updated.shareCode && updated.ownerToken) {
-          syncOrderInBackground(updated, shop);
-        }
-        return updated;
-      })
-    );
+  async function toggleOrderPaid(id: string, paymentMethod?: string) {
+    const target = orders.find((o) => o.id === id);
+    if (!target) return;
+    const nextPaid = !target.paid;
+    await updateOrder(id, {
+      paid: nextPaid,
+      paymentMethod: nextPaid
+        ? paymentMethod || target.paymentMethod || "PIX"
+        : undefined,
+    });
   }
 
-  function deleteOrder(id: string) {
+  async function deleteOrder(id: string) {
+    if (isCloudMode) {
+      await fetch(`/api/orders/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+    }
     setOrders((prev) => prev.filter((order) => order.id !== id));
   }
 
@@ -197,8 +290,11 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
 
   async function ensureShareUrl(order: ServiceOrder): Promise<string> {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const res = await publishSharedOrder(order, shop);
+    if (isCloudMode && order.shareCode) {
+      return buildShortShareUrl(origin, order.shareCode);
+    }
 
+    const res = await publishSharedOrder(order, shop);
     if (res?.code) {
       setOrders((prev) =>
         prev.map((o) =>
@@ -218,11 +314,30 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
     return order.shareCode ? buildShortShareUrl(origin, order.shareCode) : "";
   }
 
-  function updateShop(profile: ShopProfile) {
+  async function updateShop(profile: ShopProfile) {
+    if (isCloudMode) {
+      const res = await fetch("/api/shop", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profile),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { shop: ShopProfile };
+        setShop(data.shop);
+        return;
+      }
+    }
     setShop(profile);
   }
 
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    setOrders([]);
+  }
+
   function resetDemoData() {
+    if (isCloudMode) return;
     setOrders(SEED_ORDERS);
     setShop(DEFAULT_SHOP);
     setNextNumber(1005);
@@ -241,6 +356,9 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
         orders,
         shop,
         hydrated,
+        dbConfigured,
+        user,
+        needsAuth,
         createOrder,
         updateOrder,
         updateOrderStatus,
@@ -249,6 +367,8 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
         getOrderById,
         ensureShareUrl,
         updateShop,
+        refreshSession,
+        logout,
         resetDemoData,
       }}
     >

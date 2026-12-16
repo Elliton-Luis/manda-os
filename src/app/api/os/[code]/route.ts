@@ -3,9 +3,58 @@ import {
   checkRateLimit,
   getClientIp,
   getSharedOrder,
+  hashToken,
   saveSharedOrder,
+  StoredShareRecord,
   toPublicRecord,
 } from "@/lib/kv";
+import { ensureSchema, isTursoConfigured, rowToOrder, rowToShop } from "@/lib/db";
+
+async function loadFromTursoByCode(
+  code: string
+): Promise<StoredShareRecord | null> {
+  if (!isTursoConfigured()) return null;
+  try {
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: "SELECT * FROM service_orders WHERE share_code = ? LIMIT 1",
+      args: [code.toLowerCase()],
+    });
+    if (res.rows.length === 0) return null;
+
+    const orderRow = res.rows[0] as unknown as Record<string, unknown>;
+    const shopId = String(orderRow.shop_id);
+    const shopRes = await db.execute({
+      sql: "SELECT * FROM shops WHERE id = ? LIMIT 1",
+      args: [shopId],
+    });
+    if (shopRes.rows.length === 0) return null;
+
+    const order = rowToOrder(orderRow);
+    const shop = rowToShop(
+      shopRes.rows[0] as unknown as Record<string, unknown>
+    );
+
+    const record: StoredShareRecord = {
+      order,
+      shop: {
+        name: shop.name,
+        phone: shop.phone,
+        address: shop.address,
+        document: shop.document,
+        terms: shop.terms,
+      },
+      ownerTokenHash: hashToken(shopId),
+      updatedAt: order.updatedAt,
+    };
+
+    // Reaquece o cache do Redis
+    void saveSharedOrder(code, record).catch(() => {});
+    return record;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(
   request: Request,
@@ -26,7 +75,14 @@ export async function GET(
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 
-    const record = await getSharedOrder(code);
+    // 1. Tenta cache ultrarrápido no Redis
+    let record = await getSharedOrder(code);
+
+    // 2. Fallback para fonte oficial permanente no Turso
+    if (!record) {
+      record = await loadFromTursoByCode(code);
+    }
+
     if (!record) {
       return NextResponse.json(
         { error: "Ordem não encontrada." },
@@ -68,7 +124,11 @@ export async function PATCH(
       return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
     }
 
-    const existing = await getSharedOrder(code);
+    let existing = await getSharedOrder(code);
+    if (!existing) {
+      existing = await loadFromTursoByCode(code);
+    }
+
     if (!existing) {
       return NextResponse.json(
         { error: "Ordem não encontrada." },
@@ -84,7 +144,7 @@ export async function PATCH(
     }
 
     const nowIso = new Date().toISOString();
-    const updated = {
+    const updated: StoredShareRecord = {
       ...existing,
       order: {
         ...existing.order,
@@ -94,6 +154,20 @@ export async function PATCH(
       updatedAt: nowIso,
     };
 
+    // Atualiza no Turso (fonte oficial) se configurado
+    if (isTursoConfigured()) {
+      try {
+        const db = await ensureSchema();
+        await db.execute({
+          sql: "UPDATE service_orders SET status = 'aprovada', updated_at = ? WHERE share_code = ? AND status = 'orcamento'",
+          args: [nowIso, code.toLowerCase()],
+        });
+      } catch (err) {
+        console.error("Turso approve update error:", err);
+      }
+    }
+
+    // Atualiza no cache Redis
     await saveSharedOrder(code, updated);
     return NextResponse.json(toPublicRecord(updated));
   } catch (error) {

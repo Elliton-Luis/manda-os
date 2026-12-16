@@ -1,0 +1,207 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { ensureSchema, rowToOrder } from "@/lib/db";
+import { getAuthenticatedContext } from "@/lib/auth";
+import { generateSecureCode, hashToken, saveSharedOrder } from "@/lib/kv";
+import { createWarrantySeal } from "@/lib/warranty";
+import { ORDER_STATUS_META, OrderItem, OrderStatus, ServiceOrder } from "@/types/os";
+
+const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
+
+function clampStr(val: unknown, max: number): string {
+  if (typeof val !== "string") return "";
+  return val.trim().slice(0, max);
+}
+
+function clampNum(val: unknown, min: number, max: number): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeItems(raw: unknown): OrderItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 50).map((item, idx) => {
+    const obj = (item && typeof item === "object" ? item : {}) as Record<
+      string,
+      unknown
+    >;
+    return {
+      id: clampStr(obj.id, 40) || `item-${idx + 1}`,
+      description: clampStr(obj.description, 120) || "Serviço",
+      quantity: clampNum(obj.quantity, 1, 9999),
+      unitPrice: clampNum(obj.unitPrice, 0, 10000000),
+    };
+  });
+}
+
+export async function GET() {
+  const auth = await getAuthenticatedContext();
+  if (!auth) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+
+  try {
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: `
+        SELECT * FROM service_orders
+        WHERE shop_id = ?
+        ORDER BY created_at DESC
+        LIMIT 500
+      `,
+      args: [auth.shop.id],
+    });
+
+    const orders = res.rows.map((r) =>
+      rowToOrder(r as unknown as Record<string, unknown>)
+    );
+    return NextResponse.json({ orders });
+  } catch (error) {
+    console.error("GET /api/orders error:", error);
+    return NextResponse.json(
+      { error: "Erro ao carregar ordens." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const auth = await getAuthenticatedContext();
+  if (!auth) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const customerName = clampStr(body.customerName, 80);
+    const itemTitle = clampStr(body.itemTitle, 100);
+    const reportedIssue = clampStr(body.reportedIssue, 500);
+
+    if (!customerName || !itemTitle || !reportedIssue) {
+      return NextResponse.json(
+        { error: "Preencha cliente, item e descrição." },
+        { status: 400 }
+      );
+    }
+
+    const db = await ensureSchema();
+    const shopRowRes = await db.execute({
+      sql: "SELECT next_order_number FROM shops WHERE id = ? LIMIT 1",
+      args: [auth.shop.id],
+    });
+
+    const nextNum =
+      shopRowRes.rows.length > 0
+        ? Number(shopRowRes.rows[0].next_order_number ?? 1001)
+        : 1001;
+
+    const id = crypto.randomUUID();
+    const shareCode = generateSecureCode(10);
+    const nowIso = new Date().toISOString();
+    const status: OrderStatus = VALID_STATUSES.has(String(body.status))
+      ? (String(body.status) as OrderStatus)
+      : "orcamento";
+    const items = sanitizeItems(body.items);
+    const discount = clampNum(body.discount, 0, 10000000);
+    const warrantyDays = clampNum(
+      body.warrantyDays,
+      0,
+      3650
+    );
+    const paid = Boolean(body.paid);
+    const paymentMethod = paid ? clampStr(body.paymentMethod, 40) || undefined : undefined;
+    const customerPhone = clampStr(body.customerPhone, 20);
+    const itemDetails = clampStr(body.itemDetails, 160) || undefined;
+    const technicalNotes = clampStr(body.technicalNotes, 500) || undefined;
+    const assignedTo = clampStr(body.assignedTo, 60) || undefined;
+    const estimatedDelivery = clampStr(body.estimatedDelivery, 20) || undefined;
+
+    const orderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
+      id,
+      shareCode,
+      number: nextNum,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      estimatedDelivery,
+      status,
+      customerName,
+      customerPhone,
+      itemTitle,
+      itemDetails,
+      reportedIssue,
+      technicalNotes,
+      items,
+      discount,
+      warrantyDays,
+      paid,
+      paymentMethod,
+      assignedTo,
+    };
+
+    const warrantySeal = createWarrantySeal(orderBase, auth.shop, nowIso);
+    const fullOrder: ServiceOrder = { ...orderBase, warrantySeal };
+
+    await db.execute({
+      sql: `
+        INSERT INTO service_orders (
+          id, shop_id, share_code, number, status,
+          customer_name, customer_phone, item_title, item_details,
+          reported_issue, technical_notes, items_json, discount,
+          warranty_days, paid, payment_method, assigned_to,
+          estimated_delivery, warranty_seal_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        id,
+        auth.shop.id,
+        shareCode,
+        nextNum,
+        status,
+        customerName,
+        customerPhone,
+        itemTitle,
+        itemDetails ?? null,
+        reportedIssue,
+        technicalNotes ?? null,
+        JSON.stringify(items),
+        discount,
+        warrantyDays,
+        paid ? 1 : 0,
+        paymentMethod ?? null,
+        assignedTo ?? null,
+        estimatedDelivery ?? null,
+        JSON.stringify(warrantySeal),
+        nowIso,
+        nowIso,
+      ],
+    });
+
+    await db.execute({
+      sql: "UPDATE shops SET next_order_number = ? WHERE id = ?",
+      args: [nextNum + 1, auth.shop.id],
+    });
+
+    // Aquece cache no Upstash Redis para links públicos ultrarrápidos
+    void saveSharedOrder(shareCode, {
+      order: fullOrder,
+      shop: {
+        name: auth.shop.name,
+        phone: auth.shop.phone,
+        address: auth.shop.address,
+        document: auth.shop.document,
+        terms: auth.shop.terms,
+      },
+      ownerTokenHash: hashToken(auth.user.id),
+      updatedAt: nowIso,
+    }).catch(() => {});
+
+    return NextResponse.json({ order: fullOrder }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/orders error:", error);
+    return NextResponse.json(
+      { error: "Erro ao criar ordem de serviço." },
+      { status: 500 }
+    );
+  }
+}

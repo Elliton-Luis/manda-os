@@ -81,6 +81,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [assignedTo, setAssignedTo] = useState(defaultAssignee);
   const [editingAssignee, setEditingAssignee] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(Boolean(existingOrder));
+  const [saving, setSaving] = useState(false);
 
   const total = calculateTotal({ items, discount });
 
@@ -96,52 +97,57 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
     );
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setSaving(true);
 
-    const cleanedItems = items
-      .filter((item) => item.description.trim() || item.unitPrice > 0)
-      .map((item) => ({
-        ...item,
-        description: item.description.trim() || "Serviço",
-        quantity: Math.max(1, Number(item.quantity) || 1),
-        unitPrice: Math.max(0, Number(item.unitPrice) || 0),
-      }));
+    try {
+      const cleanedItems = items
+        .filter((item) => item.description.trim() || item.unitPrice > 0)
+        .map((item) => ({
+          ...item,
+          description: item.description.trim() || "Serviço",
+          quantity: Math.max(1, Number(item.quantity) || 1),
+          unitPrice: Math.max(0, Number(item.unitPrice) || 0),
+        }));
 
-    const payload = {
-      customerName: customerName.trim(),
-      customerPhone: customerPhone.trim(),
-      itemTitle: itemTitle.trim(),
-      itemDetails: itemDetails.trim() || undefined,
-      reportedIssue: reportedIssue.trim(),
-      technicalNotes: technicalNotes.trim() || undefined,
-      status,
-      estimatedDelivery: estimatedDelivery || undefined,
-      warrantyDays: Math.max(0, Number(warrantyDays) || 0),
-      discount: Math.max(0, Number(discount) || 0),
-      paid,
-      paymentMethod: paid ? paymentMethod : undefined,
-      assignedTo: assignedTo.trim() || undefined,
-      items: cleanedItems,
-    };
+      const payload = {
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        itemTitle: itemTitle.trim(),
+        itemDetails: itemDetails.trim() || undefined,
+        reportedIssue: reportedIssue.trim(),
+        technicalNotes: technicalNotes.trim() || undefined,
+        status,
+        estimatedDelivery: estimatedDelivery || undefined,
+        warrantyDays: Math.max(0, Number(warrantyDays) || 0),
+        discount: Math.max(0, Number(discount) || 0),
+        paid,
+        paymentMethod: paid ? paymentMethod : undefined,
+        assignedTo: assignedTo.trim() || undefined,
+        items: cleanedItems,
+      };
 
-    if (existingOrder) {
-      updateOrder(existingOrder.id, payload);
-      router.push(`/os/${existingOrder.id}`);
-    } else {
-      const created = createOrder(payload);
-      router.push(`/os/${created.id}?criada=1`);
+      if (existingOrder) {
+        await updateOrder(existingOrder.id, payload);
+        router.push(`/os/${existingOrder.id}`);
+      } else {
+        const created = await createOrder(payload);
+        router.push(`/os/${created.id}?criada=1`);
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!existingOrder) return;
     if (
       window.confirm(
         `Deseja excluir a OS #${existingOrder.number}?`
       )
     ) {
-      deleteOrder(existingOrder.id);
+      await deleteOrder(existingOrder.id);
       router.push("/app");
     }
   }
@@ -518,9 +524,10 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         </Link>
         <button
           type="submit"
-          className="btn-ink rounded-lg px-6 py-2.5 text-sm font-semibold"
+          disabled={saving}
+          className="btn-ink rounded-lg px-6 py-2.5 text-sm font-semibold disabled:opacity-60"
         >
-          {existingOrder ? "Salvar" : "Criar OS"}
+          {saving ? "Salvando..." : existingOrder ? "Salvar" : "Criar OS"}
         </button>
       </div>
     </form>

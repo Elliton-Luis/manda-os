@@ -1,0 +1,196 @@
+import { createClient, Client } from "@libsql/client";
+import { OrderItem, OrderStatus, ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
+
+let cachedClient: Client | null = null;
+let schemaReadyPromise: Promise<void> | null = null;
+
+function getTursoConfig(): { url: string; authToken?: string } | null {
+  const url = process.env.TURSO_DATABASE_URL || "";
+  const authToken = process.env.TURSO_AUTH_TOKEN || undefined;
+  if (!url) return null;
+  return { url, authToken };
+}
+
+export function isTursoConfigured(): boolean {
+  return Boolean(getTursoConfig());
+}
+
+export function getDb(): Client | null {
+  const cfg = getTursoConfig();
+  if (!cfg) return null;
+  if (!cachedClient) {
+    cachedClient = createClient({
+      url: cfg.url,
+      authToken: cfg.authToken,
+    });
+  }
+  return cachedClient;
+}
+
+export async function ensureSchema(): Promise<Client> {
+  const db = getDb();
+  if (!db) {
+    throw new Error("Turso não configurado (TURSO_DATABASE_URL ausente).");
+  }
+
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = (async () => {
+      await db.executeMultiple(`
+        CREATE TABLE IF NOT EXISTS users (
+          id TEXT PRIMARY KEY,
+          email TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS sessions (
+          token_hash TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+
+        CREATE TABLE IF NOT EXISTS shops (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          tagline TEXT NOT NULL DEFAULT '',
+          phone TEXT NOT NULL DEFAULT '',
+          address TEXT NOT NULL DEFAULT '',
+          document TEXT NOT NULL DEFAULT '',
+          default_warranty_days INTEGER NOT NULL DEFAULT 90,
+          terms TEXT NOT NULL DEFAULT '',
+          technicians_json TEXT NOT NULL DEFAULT '[]',
+          next_order_number INTEGER NOT NULL DEFAULT 1001,
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS service_orders (
+          id TEXT PRIMARY KEY,
+          shop_id TEXT NOT NULL,
+          share_code TEXT NOT NULL UNIQUE,
+          number INTEGER NOT NULL,
+          status TEXT NOT NULL,
+          customer_name TEXT NOT NULL,
+          customer_phone TEXT NOT NULL DEFAULT '',
+          item_title TEXT NOT NULL,
+          item_details TEXT,
+          reported_issue TEXT NOT NULL,
+          technical_notes TEXT,
+          items_json TEXT NOT NULL DEFAULT '[]',
+          discount REAL NOT NULL DEFAULT 0,
+          warranty_days INTEGER NOT NULL DEFAULT 90,
+          paid INTEGER NOT NULL DEFAULT 0,
+          payment_method TEXT,
+          assigned_to TEXT,
+          estimated_delivery TEXT,
+          warranty_seal_json TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_orders_shop_created ON service_orders(shop_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_orders_share_code ON service_orders(share_code);
+      `);
+    })().catch((err) => {
+      schemaReadyPromise = null;
+      throw err;
+    });
+  }
+
+  await schemaReadyPromise;
+  return db;
+}
+
+export async function pingTurso(): Promise<{
+  configured: boolean;
+  pingOk: boolean;
+  error?: string;
+}> {
+  if (!isTursoConfigured()) {
+    return { configured: false, pingOk: false };
+  }
+  try {
+    const db = await ensureSchema();
+    await db.execute("SELECT 1");
+    return { configured: true, pingOk: true };
+  } catch (err) {
+    return {
+      configured: true,
+      pingOk: false,
+      error: err instanceof Error ? err.message : "Erro desconhecido",
+    };
+  }
+}
+
+export function rowToShop(row: Record<string, unknown>): ShopProfile & { id: string } {
+  let technicians: string[] = [];
+  try {
+    const parsed = JSON.parse(String(row.technicians_json || "[]"));
+    if (Array.isArray(parsed)) technicians = parsed.map(String);
+  } catch {
+    technicians = [];
+  }
+
+  return {
+    id: String(row.id),
+    name: String(row.name || ""),
+    tagline: String(row.tagline || ""),
+    phone: String(row.phone || ""),
+    address: String(row.address || ""),
+    document: String(row.document || ""),
+    defaultWarrantyDays: Number(row.default_warranty_days ?? 90),
+    terms: String(row.terms || ""),
+    accentColor: "slate",
+    technicians,
+  };
+}
+
+export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
+  let items: OrderItem[] = [];
+  try {
+    const parsed = JSON.parse(String(row.items_json || "[]"));
+    if (Array.isArray(parsed)) items = parsed as OrderItem[];
+  } catch {
+    items = [];
+  }
+
+  let warrantySeal: WarrantySeal | undefined;
+  try {
+    if (row.warranty_seal_json) {
+      warrantySeal = JSON.parse(String(row.warranty_seal_json)) as WarrantySeal;
+    }
+  } catch {
+    warrantySeal = undefined;
+  }
+
+  return {
+    id: String(row.id),
+    shareCode: String(row.share_code),
+    number: Number(row.number),
+    status: String(row.status) as OrderStatus,
+    customerName: String(row.customer_name),
+    customerPhone: String(row.customer_phone || ""),
+    itemTitle: String(row.item_title),
+    itemDetails: row.item_details ? String(row.item_details) : undefined,
+    reportedIssue: String(row.reported_issue),
+    technicalNotes: row.technical_notes ? String(row.technical_notes) : undefined,
+    items,
+    discount: Number(row.discount ?? 0),
+    warrantyDays: Number(row.warranty_days ?? 0),
+    paid: Boolean(Number(row.paid ?? 0)),
+    paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
+    assignedTo: row.assigned_to ? String(row.assigned_to) : undefined,
+    estimatedDelivery: row.estimated_delivery
+      ? String(row.estimated_delivery)
+      : undefined,
+    warrantySeal,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}

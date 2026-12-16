@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronDown, Plus, RotateCcw, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
@@ -9,7 +10,8 @@ import { ShopProfile } from "@/types/os";
 import { formatPhoneInput } from "@/lib/format";
 
 export default function ConfiguracoesPage() {
-  const { shop, updateShop, resetDemoData } = useOS();
+  const router = useRouter();
+  const { shop, updateShop, resetDemoData, dbConfigured, needsAuth } = useOS();
   const [form, setForm] = useState<ShopProfile>({
     ...shop,
     technicians: shop.technicians?.length ? shop.technicians : [],
@@ -17,6 +19,17 @@ export default function ConfiguracoesPage() {
   const [newTech, setNewTech] = useState("");
   const [saved, setSaved] = useState(false);
   const [showMore, setShowMore] = useState(false);
+
+  useEffect(() => {
+    if (needsAuth) router.replace("/entrar");
+  }, [needsAuth, router]);
+
+  useEffect(() => {
+    setForm({
+      ...shop,
+      technicians: shop.technicians?.length ? shop.technicians : [],
+    });
+  }, [shop]);
 
   function handleAddTech() {
     const clean = newTech.trim().slice(0, 60);
@@ -36,9 +49,9 @@ export default function ConfiguracoesPage() {
     });
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    updateShop(form);
+    await updateShop(form);
     setSaved(true);
     setTimeout(() => setSaved(false), 2200);
   }
@@ -248,14 +261,18 @@ export default function ConfiguracoesPage() {
           </section>
 
           <div className="flex items-center justify-between gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#858081] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Restaurar exemplos
-            </button>
+            {!dbConfigured ? (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-[#858081] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restaurar exemplos
+              </button>
+            ) : (
+              <span />
+            )}
 
             <button
               type="submit"

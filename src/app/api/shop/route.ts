@@ -1,0 +1,82 @@
+import { NextResponse } from "next/server";
+import { ensureSchema, rowToShop } from "@/lib/db";
+import { getAuthenticatedContext } from "@/lib/auth";
+
+function clampStr(val: unknown, max: number): string {
+  if (typeof val !== "string") return "";
+  return val.trim().slice(0, max);
+}
+
+export async function PUT(request: Request) {
+  const auth = await getAuthenticatedContext();
+  if (!auth) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const name = clampStr(body.name, 80);
+    if (!name) {
+      return NextResponse.json(
+        { error: "Nome do estabelecimento é obrigatório." },
+        { status: 400 }
+      );
+    }
+
+    const tagline = clampStr(body.tagline, 120);
+    const phone = clampStr(body.phone, 20);
+    const address = clampStr(body.address, 140);
+    const document = clampStr(body.document, 30);
+    const terms = clampStr(body.terms, 600);
+    const defaultWarrantyDays = Math.min(
+      3650,
+      Math.max(0, Number(body.defaultWarrantyDays) || 0)
+    );
+    const technicians = Array.isArray(body.technicians)
+      ? body.technicians
+          .map((t) => clampStr(t, 60))
+          .filter(Boolean)
+          .slice(0, 50)
+      : [];
+
+    const db = await ensureSchema();
+    const nowIso = new Date().toISOString();
+
+    await db.execute({
+      sql: `
+        UPDATE shops
+        SET name = ?, tagline = ?, phone = ?, address = ?, document = ?,
+            default_warranty_days = ?, terms = ?, technicians_json = ?, updated_at = ?
+        WHERE id = ? AND user_id = ?
+      `,
+      args: [
+        name,
+        tagline,
+        phone,
+        address,
+        document,
+        defaultWarrantyDays,
+        terms,
+        JSON.stringify(technicians),
+        nowIso,
+        auth.shop.id,
+        auth.user.id,
+      ],
+    });
+
+    const updated = await db.execute({
+      sql: "SELECT * FROM shops WHERE id = ? LIMIT 1",
+      args: [auth.shop.id],
+    });
+
+    return NextResponse.json({
+      shop: rowToShop(updated.rows[0] as unknown as Record<string, unknown>),
+    });
+  } catch (error) {
+    console.error("PUT /api/shop error:", error);
+    return NextResponse.json(
+      { error: "Erro ao salvar dados da loja." },
+      { status: 500 }
+    );
+  }
+}
