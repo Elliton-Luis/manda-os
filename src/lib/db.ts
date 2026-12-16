@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { createClient, Client } from "@libsql/client";
 import { OrderItem, OrderStatus, ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 import { decryptPii } from "@/lib/crypto";
@@ -111,6 +112,17 @@ export async function ensureSchema(): Promise<Client> {
           value TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS admin_audit_logs (
+          id TEXT PRIMARY KEY,
+          action TEXT NOT NULL,
+          status TEXT NOT NULL,
+          ip TEXT,
+          detail TEXT,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_at DESC);
       `);
 
       // Migração idempotente para bancos já criados
@@ -327,4 +339,69 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  action: string;
+  status: string;
+  ip: string | null;
+  detail: string | null;
+  createdAt: string;
+}
+
+export async function logAdminAudit(entry: {
+  action: string;
+  status: "ok" | "denied" | "error";
+  ip?: string;
+  detail?: string;
+}): Promise<void> {
+  if (!isTursoConfigured()) return;
+  try {
+    const db = await ensureSchema();
+    await db.execute({
+      sql: `
+        INSERT INTO admin_audit_logs (id, action, status, ip, detail, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        crypto.randomUUID(),
+        entry.action.slice(0, 60),
+        entry.status,
+        entry.ip ? entry.ip.slice(0, 64) : null,
+        entry.detail ? entry.detail.slice(0, 160) : null,
+        new Date().toISOString(),
+      ],
+    });
+  } catch {
+    // Auditoria nunca deve quebrar o fluxo principal
+  }
+}
+
+export async function getRecentAdminAuditLogs(
+  limit = 25
+): Promise<AdminAuditEntry[]> {
+  if (!isTursoConfigured()) return [];
+  try {
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: `
+        SELECT id, action, status, ip, detail, created_at
+        FROM admin_audit_logs
+        ORDER BY created_at DESC
+        LIMIT ?
+      `,
+      args: [Math.min(100, Math.max(1, limit))],
+    });
+    return res.rows.map((r) => ({
+      id: String(r.id),
+      action: String(r.action),
+      status: String(r.status),
+      ip: r.ip ? String(r.ip) : null,
+      detail: r.detail ? String(r.detail) : null,
+      createdAt: String(r.created_at),
+    }));
+  } catch {
+    return [];
+  }
 }

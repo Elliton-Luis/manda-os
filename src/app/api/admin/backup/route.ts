@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { ensureSchema, isTursoConfigured } from "@/lib/db";
+import { ensureSchema, isTursoConfigured, logAdminAudit } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
+import { isTotpConfigured, verifyAdminTotp } from "@/lib/totp";
 
 export async function GET(request: Request) {
   await connection();
@@ -14,10 +15,34 @@ export async function GET(request: Request) {
   const ip = getClientIp(request);
   const allowed = await checkRateLimit(`admin-backup:${ip}`, 10, 3600);
   if (!allowed) {
+    await logAdminAudit({
+      action: "backup_download",
+      status: "denied",
+      ip,
+      detail: "Rate limit de backups atingido",
+    });
     return NextResponse.json(
       { error: "Limite de backups por hora atingido." },
       { status: 429 }
     );
+  }
+
+  // Step-up 2FA: exige código TOTP fresco para baixar backup quando 2FA está ativo
+  if (isTotpConfigured()) {
+    const totpHeader = (request.headers.get("x-admin-totp") || "").trim();
+    const okTotp = await verifyAdminTotp(totpHeader, "backup");
+    if (!okTotp) {
+      await logAdminAudit({
+        action: "backup_download",
+        status: "denied",
+        ip,
+        detail: "Código TOTP ausente ou inválido no download de backup",
+      });
+      return NextResponse.json(
+        { error: "Confirme o código de 6 dígitos do autenticador para baixar o backup." },
+        { status: 403 }
+      );
+    }
   }
 
   if (!isTursoConfigured()) {
@@ -54,6 +79,13 @@ export async function GET(request: Request) {
 
     const dateTag = new Date().toISOString().slice(0, 10);
     const json = JSON.stringify(payload, null, 2);
+
+    await logAdminAudit({
+      action: "backup_download",
+      status: "ok",
+      ip,
+      detail: `${usersRes.rows.length} usuários, ${shopsRes.rows.length} lojas, ${ordersRes.rows.length} OS`,
+    });
 
     return new NextResponse(json, {
       status: 200,

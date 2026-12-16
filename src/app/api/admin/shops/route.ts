@@ -4,13 +4,16 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import {
   ensureSchema,
   getDemoEnabled,
+  getRecentAdminAuditLogs,
   isTursoConfigured,
+  logAdminAudit,
   pingTurso,
   setDemoEnabled,
 } from "@/lib/db";
-import { deleteSharedOrder, pingRedis } from "@/lib/kv";
+import { deleteSharedOrder, getClientIp, pingRedis } from "@/lib/kv";
 import { getR2Status } from "@/lib/r2";
 import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
+import { isTotpConfigured } from "@/lib/totp";
 
 const VALID_ADMIN_ACTIONS = new Set([
   "add_30d",
@@ -27,12 +30,14 @@ export async function GET() {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  const [redis, turso, demoEnabled] = await Promise.all([
+  const [redis, turso, demoEnabled, auditLogs] = await Promise.all([
     pingRedis(),
     pingTurso(),
     getDemoEnabled(),
+    getRecentAdminAuditLogs(25),
   ]);
   const r2 = getR2Status();
+  const totpEnabled = isTotpConfigured();
 
   if (!isTursoConfigured()) {
     return NextResponse.json({
@@ -42,6 +47,8 @@ export async function GET() {
         r2: r2.configured,
       },
       demoEnabled,
+      totpEnabled,
+      auditLogs,
       shops: [],
     });
   }
@@ -82,6 +89,8 @@ export async function GET() {
         r2: r2.configured,
       },
       demoEnabled,
+      totpEnabled,
+      auditLogs,
       shops,
     });
   } catch (error) {
@@ -124,8 +133,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
     }
 
+    const ip = getClientIp(request);
+
     if (body.action === "toggle_demo") {
       await setDemoEnabled(Boolean(body.enabled));
+      await logAdminAudit({
+        action: "toggle_demo",
+        status: "ok",
+        ip,
+        detail: body.enabled ? "Conta demo ativada" : "Conta demo desativada",
+      });
       return NextResponse.json({ ok: true, demoEnabled: Boolean(body.enabled) });
     }
 
@@ -176,6 +193,13 @@ export async function PATCH(request: Request) {
       if (demoCodes.length > 0) {
         await Promise.allSettled(demoCodes.map((c) => deleteSharedOrder(c)));
       }
+
+      await logAdminAudit({
+        action: "delete_demo",
+        status: "ok",
+        ip,
+        detail: `Conta demo excluída (${demoCodes.length} OS removidas do cache)`,
+      });
 
       return NextResponse.json({ ok: true });
     }
@@ -232,6 +256,13 @@ export async function PATCH(request: Request) {
         args: [nowIso, shopId],
       });
     }
+
+    await logAdminAudit({
+      action: `shop_${action}`,
+      status: "ok",
+      ip,
+      detail: `Loja ${shopId.slice(0, 8)}`,
+    });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
