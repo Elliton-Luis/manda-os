@@ -1,5 +1,6 @@
 import { createClient, Client } from "@libsql/client";
 import { OrderItem, OrderStatus, ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
+import { decryptPii } from "@/lib/crypto";
 
 let cachedClient: Client | null = null;
 let schemaReadyPromise: Promise<void> | null = null;
@@ -214,7 +215,7 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
     number: Number(row.number),
     status: String(row.status) as OrderStatus,
     customerName: String(row.customer_name),
-    customerPhone: String(row.customer_phone || ""),
+    customerPhone: decryptPii(String(row.customer_phone || "")),
     itemTitle: String(row.item_title),
     itemDetails: row.item_details ? String(row.item_details) : undefined,
     reportedIssue: String(row.reported_issue),

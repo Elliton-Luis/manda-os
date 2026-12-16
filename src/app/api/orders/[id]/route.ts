@@ -3,6 +3,7 @@ import { ensureSchema, rowToOrder } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
 import { hashToken, saveSharedOrder } from "@/lib/kv";
 import { createWarrantySeal } from "@/lib/warranty";
+import { encryptPii } from "@/lib/crypto";
 import { ORDER_STATUS_META, OrderItem, OrderStatus, ServiceOrder } from "@/types/os";
 
 const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
@@ -167,7 +168,7 @@ export async function PATCH(
       args: [
         updatedOrder.status,
         updatedOrder.customerName,
-        updatedOrder.customerPhone,
+        encryptPii(updatedOrder.customerPhone),
         updatedOrder.itemTitle,
         updatedOrder.itemDetails ?? null,
         updatedOrder.reportedIssue,

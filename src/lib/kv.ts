@@ -234,16 +234,25 @@ export async function saveSharedOrder(
   code: string,
   record: StoredShareRecord
 ): Promise<{ persistent: boolean }> {
+  // Nunca armazena telefone completo do cliente no cache público Redis
+  const safeRecord: StoredShareRecord = {
+    ...record,
+    order: {
+      ...record.order,
+      customerPhone: maskPhoneForPublic(record.order.customerPhone),
+    },
+  };
+
   const cfg = getRestConfig();
   if (!cfg) {
-    memoryFallback.set(keyFor(code), record);
+    memoryFallback.set(keyFor(code), safeRecord);
     return { persistent: false };
   }
 
   await runRedisCommand([
     "SET",
     keyFor(code),
-    JSON.stringify(record),
+    JSON.stringify(safeRecord),
     "EX",
     15552000,
   ]);

@@ -10,6 +10,7 @@ import {
   saveSharedOrder,
 } from "@/lib/kv";
 import { createWarrantySeal } from "@/lib/warranty";
+import { encryptPii } from "@/lib/crypto";
 import { DEMO_NICHES, DemoNicheKey } from "@/lib/demo-seeds";
 import { ServiceOrder } from "@/types/os";
 
@@ -97,7 +98,7 @@ async function replaceDemoData(
         fullOrder.number,
         fullOrder.status,
         fullOrder.customerName,
-        fullOrder.customerPhone,
+        encryptPii(fullOrder.customerPhone),
         fullOrder.itemTitle,
         fullOrder.itemDetails ?? null,
         fullOrder.reportedIssue,
