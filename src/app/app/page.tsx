@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronRight,
+  Eye,
+  EyeOff,
   MessageCircle,
   Pencil,
   Plus,
@@ -46,6 +48,7 @@ export default function DashboardPage() {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<SimpleTab>("abertas");
   const [showSummary, setShowSummary] = useState(false);
+  const [showTotalValue, setShowTotalValue] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
 
@@ -252,9 +255,32 @@ export default function DashboardPage() {
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#858081]">Total OS</p>
+              <div className="flex items-center justify-between gap-1">
+                <p className="text-[11px] font-medium text-[#858081]">
+                  Total OS
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowTotalValue((v) => !v)}
+                  aria-label={
+                    showTotalValue
+                      ? "Ocultar valor total"
+                      : "Mostrar valor total"
+                  }
+                  title={showTotalValue ? "Ocultar valor" : "Mostrar valor"}
+                  className="rounded-md p-1 text-[#858081] transition duration-400 hover:bg-[#1b191a]/[0.06] hover:text-[#1b191a]"
+                >
+                  {showTotalValue ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
               <p className="mt-1 text-lg font-semibold text-[#1b191a]">
-                {formatCurrency(stats.totalRevenue)}
+                {showTotalValue
+                  ? formatCurrency(stats.totalRevenue)
+                  : "R$ •••••"}
               </p>
             </div>
           </section>
