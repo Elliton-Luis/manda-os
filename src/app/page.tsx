@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  Megaphone,
+  Radio,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
@@ -26,12 +26,12 @@ const BENEFITS = [
       "Nota de garantia não falsificável com QR Code e assinatura digital. Zero discussão sobre prazos, valores ou peças.",
   },
   {
-    icon: Megaphone,
-    tag: "Sua marca na mão",
+    icon: Radio,
+    tag: "Status ao vivo",
     tagClass: "bg-[#eae8f7]/85 text-[#49437a] ring-1 ring-[#beb8e3]/50",
-    title: "Publicidade com o cliente",
+    title: "Acompanhamento em tempo real",
     description:
-      "Cada comprovante enviado no WhatsApp leva o nome, contato e endereço da sua loja com visual profissional.",
+      "O cliente acompanha cada mudança de status ao vivo pelo link no WhatsApp, sem precisar ficar ligando para a loja.",
   },
 ];
 
