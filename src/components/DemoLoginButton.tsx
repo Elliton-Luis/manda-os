@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import { useOS } from "@/context/OSContext";
+import { DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
 
 interface DemoLoginButtonProps {
   label?: string;
@@ -19,34 +20,94 @@ export function DemoLoginButton({
   showSparkle = false,
 }: DemoLoginButtonProps) {
   const router = useRouter();
-  const { refreshSession } = useOS();
-  const [loading, setLoading] = useState(false);
+  const { refreshSession, loadLocalDemoNiche } = useOS();
+  const [open, setOpen] = useState(false);
+  const [loadingNiche, setLoadingNiche] = useState<DemoNicheKey | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  async function handleDemoLogin() {
-    setLoading(true);
+  useEffect(() => {
+    if (!open) return;
+    function onClickOutside(e: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [open]);
+
+  async function handleSelectNiche(niche: DemoNicheKey) {
+    setLoadingNiche(niche);
     try {
-      const res = await fetch("/api/auth/demo", { method: "POST" });
+      const res = await fetch("/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ niche, reset: true }),
+      });
       if (res.ok) {
-        await refreshSession();
+        const data = (await res.json()) as { mode?: string };
+        if (data.mode === "local") {
+          loadLocalDemoNiche(niche);
+        } else {
+          await refreshSession();
+        }
+        setOpen(false);
         router.push("/app");
       }
     } finally {
-      setLoading(false);
+      setLoadingNiche(null);
     }
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleDemoLogin}
-      disabled={loading}
-      className={`${
-        variant === "ink" ? "btn-ink" : "btn-glass"
-      } inline-flex items-center justify-center gap-2 rounded-lg font-semibold disabled:opacity-60 ${className}`}
-    >
-      {showSparkle && <Sparkles className="h-3.5 w-3.5" />}
-      <span>{loading ? "Abrindo demo..." : label}</span>
-      {!showSparkle && <ArrowRight className="h-4 w-4" />}
-    </button>
+    <div ref={containerRef} className="relative inline-block">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        disabled={Boolean(loadingNiche)}
+        className={`${
+          variant === "ink" ? "btn-ink" : "btn-glass"
+        } inline-flex items-center justify-center gap-2 rounded-lg font-semibold disabled:opacity-60 ${className}`}
+      >
+        {showSparkle && <Sparkles className="h-3.5 w-3.5" />}
+        <span>{loadingNiche ? "Preparando demo..." : label}</span>
+        {showSparkle ? (
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        ) : (
+          <ArrowRight className="h-4 w-4" />
+        )}
+      </button>
+
+      {open && (
+        <div className="glass-card absolute left-1/2 z-40 mt-2 w-60 -translate-x-1/2 rounded-xl p-2 text-left shadow-xl">
+          <p className="px-2.5 py-1.5 text-[11px] font-medium text-[#858081]">
+            Escolha o ramo para testar:
+          </p>
+          <div className="space-y-0.5">
+            {DEMO_NICHE_LIST.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                disabled={Boolean(loadingNiche)}
+                onClick={() => handleSelectNiche(item.key)}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-[#1b191a] transition hover:bg-[#1b191a]/[0.06] disabled:opacity-50"
+              >
+                <span>{item.label}</span>
+                {loadingNiche === item.key && (
+                  <span className="text-[10px] text-[#858081]">...</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

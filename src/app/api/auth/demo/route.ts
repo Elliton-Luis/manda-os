@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { ensureSchema, isTursoConfigured, rowToShop } from "@/lib/db";
+import { ensureSchema, isTursoConfigured } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 import {
   checkRateLimit,
@@ -10,38 +10,74 @@ import {
   saveSharedOrder,
 } from "@/lib/kv";
 import { createWarrantySeal } from "@/lib/warranty";
-import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
+import { DEMO_NICHES, DemoNicheKey } from "@/lib/demo-seeds";
 import { ServiceOrder } from "@/types/os";
 
 export const DEMO_EMAIL = "demo@mandaos.com.br";
 
-async function seedDemoOrders(
+function resolveNiche(raw?: string): DemoNicheKey {
+  if (raw && raw in DEMO_NICHES) {
+    return raw as DemoNicheKey;
+  }
+  return "moveis";
+}
+
+async function replaceDemoData(
   shopId: string,
   userId: string,
-  shop: {
-    name: string;
-    phone: string;
-    address: string;
-    document: string;
-    terms: string;
-  }
+  nicheKey: DemoNicheKey
 ) {
   const db = await ensureSchema();
+  const seed = DEMO_NICHES[nicheKey];
   const nowIso = new Date().toISOString();
 
-  for (const seed of SEED_ORDERS) {
+  // Atualiza a loja demo para o ramo escolhido
+  await db.execute({
+    sql: `
+      UPDATE shops
+      SET name = ?, tagline = ?, phone = ?, address = ?, document = ?,
+          default_warranty_days = ?, terms = ?, technicians_json = ?,
+          logo_url = NULL, next_order_number = 1005, updated_at = ?
+      WHERE id = ?
+    `,
+    args: [
+      seed.shop.name,
+      seed.shop.tagline,
+      seed.shop.phone,
+      seed.shop.address,
+      seed.shop.document,
+      seed.shop.defaultWarrantyDays,
+      seed.shop.terms,
+      JSON.stringify(seed.shop.technicians),
+      nowIso,
+      shopId,
+    ],
+  });
+
+  // Limpa todas as OS antigas da conta demo
+  await db.execute({
+    sql: "DELETE FROM service_orders WHERE shop_id = ?",
+    args: [shopId],
+  });
+
+  // Insere as 4 OS novas do ramo escolhido com selo HMAC + cache Redis
+  for (const item of seed.orders) {
     const id = crypto.randomUUID();
     const shareCode = generateSecureCode(10);
 
     const orderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
-      ...seed,
+      ...item,
       id,
       shareCode,
-      createdAt: seed.createdAt || nowIso,
+      createdAt: item.createdAt || nowIso,
       updatedAt: nowIso,
     };
 
-    const warrantySeal = createWarrantySeal(orderBase, shop, orderBase.createdAt);
+    const warrantySeal = createWarrantySeal(
+      orderBase,
+      seed.shop,
+      orderBase.createdAt
+    );
     const fullOrder: ServiceOrder = { ...orderBase, warrantySeal };
 
     await db.execute({
@@ -51,8 +87,8 @@ async function seedDemoOrders(
           customer_name, customer_phone, item_title, item_details,
           reported_issue, technical_notes, items_json, discount,
           warranty_days, paid, payment_method, assigned_to,
-          estimated_delivery, warranty_seal_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          estimated_delivery, warranty_seal_json, photos_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)
       `,
       args: [
         id,
@@ -81,7 +117,13 @@ async function seedDemoOrders(
 
     void saveSharedOrder(shareCode, {
       order: fullOrder,
-      shop,
+      shop: {
+        name: seed.shop.name,
+        phone: seed.shop.phone,
+        address: seed.shop.address,
+        document: seed.shop.document,
+        terms: seed.shop.terms,
+      },
       ownerTokenHash: hashToken(userId),
       updatedAt: nowIso,
     }).catch(() => {});
@@ -89,16 +131,27 @@ async function seedDemoOrders(
 }
 
 export async function POST(request: Request) {
+  let body: { niche?: string; reset?: boolean } = {};
+  try {
+    body = (await request.json()) as { niche?: string; reset?: boolean };
+  } catch {
+    body = {};
+  }
+
+  const niche = resolveNiche(body.niche);
+  const shouldReset = body.reset !== false;
+
   if (!isTursoConfigured()) {
     return NextResponse.json({
       mode: "local",
       ok: true,
+      niche,
     });
   }
 
   try {
     const ip = getClientIp(request);
-    const allowed = await checkRateLimit(`demo:${ip}`, 20, 300);
+    const allowed = await checkRateLimit(`demo:${ip}`, 25, 300);
     if (!allowed) {
       return NextResponse.json(
         { error: "Muitas tentativas. Aguarde alguns instantes." },
@@ -108,19 +161,18 @@ export async function POST(request: Request) {
 
     const db = await ensureSchema();
     const existingUser = await db.execute({
-      sql: "SELECT id, email FROM users WHERE email = ? LIMIT 1",
+      sql: "SELECT id FROM users WHERE email = ? LIMIT 1",
       args: [DEMO_EMAIL],
     });
 
     let userId: string;
     let shopId: string;
-    let shopProfile = DEFAULT_SHOP;
 
     if (existingUser.rows.length === 0) {
       userId = crypto.randomUUID();
       shopId = crypto.randomUUID();
       const nowIso = new Date().toISOString();
-      // Senha aleatória forte — login demo acontece via botão dedicado /api/auth/demo
+      const seed = DEMO_NICHES[niche];
       const randomPasswordHash = hashPassword(
         crypto.randomBytes(24).toString("base64url")
       );
@@ -140,41 +192,30 @@ export async function POST(request: Request) {
         args: [
           shopId,
           userId,
-          DEFAULT_SHOP.name,
-          DEFAULT_SHOP.tagline,
-          DEFAULT_SHOP.phone,
-          DEFAULT_SHOP.address,
-          DEFAULT_SHOP.document,
-          DEFAULT_SHOP.defaultWarrantyDays,
-          DEFAULT_SHOP.terms,
-          JSON.stringify(DEFAULT_SHOP.technicians),
+          seed.shop.name,
+          seed.shop.tagline,
+          seed.shop.phone,
+          seed.shop.address,
+          seed.shop.document,
+          seed.shop.defaultWarrantyDays,
+          seed.shop.terms,
+          JSON.stringify(seed.shop.technicians),
           nowIso,
         ],
       });
 
-      await seedDemoOrders(shopId, userId, DEFAULT_SHOP);
+      await replaceDemoData(shopId, userId, niche);
     } else {
       userId = String(existingUser.rows[0].id);
       const shopRes = await db.execute({
-        sql: "SELECT * FROM shops WHERE user_id = ? LIMIT 1",
+        sql: "SELECT id FROM shops WHERE user_id = ? LIMIT 1",
         args: [userId],
       });
 
       if (shopRes.rows.length > 0) {
-        const loadedShop = rowToShop(
-          shopRes.rows[0] as unknown as Record<string, unknown>
-        );
-        shopId = loadedShop.id;
-        shopProfile = loadedShop;
-
-        // Se alguém apagou todas as OS da conta demo, repopula os exemplos automaticamente
-        const countRes = await db.execute({
-          sql: "SELECT COUNT(*) as total FROM service_orders WHERE shop_id = ?",
-          args: [shopId],
-        });
-        const total = Number(countRes.rows[0]?.total ?? 0);
-        if (total === 0) {
-          await seedDemoOrders(shopId, userId, shopProfile);
+        shopId = String(shopRes.rows[0].id);
+        if (shouldReset || body.niche) {
+          await replaceDemoData(shopId, userId, niche);
         }
       }
     }
@@ -184,6 +225,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       mode: "cloud",
       ok: true,
+      niche,
       user: { id: userId, email: DEMO_EMAIL },
     });
   } catch (error) {

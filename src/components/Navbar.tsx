@@ -1,35 +1,111 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Plus, Settings } from "lucide-react";
+import { ChevronDown, LogOut, Plus, RotateCcw, Settings } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import { BrandLogo } from "@/components/BrandLogo";
+import { DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
 
 export function Navbar() {
   const router = useRouter();
-  const { shop, user, logout } = useOS();
+  const { shop, user, dbConfigured, logout, refreshSession, loadLocalDemoNiche } =
+    useOS();
+  const [demoMenuOpen, setDemoMenuOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const isDemoAccount =
+    user?.email === "demo@mandaos.com.br" || !dbConfigured;
+
+  useEffect(() => {
+    if (!demoMenuOpen) return;
+    function onClickOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setDemoMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [demoMenuOpen]);
 
   async function handleLogout() {
     await logout();
     router.push("/entrar");
   }
 
+  async function handleSwitchDemoNiche(niche: DemoNicheKey) {
+    setSwitching(true);
+    try {
+      const res = await fetch("/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ niche, reset: true }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { mode?: string };
+        if (data.mode === "local") {
+          loadLocalDemoNiche(niche);
+        } else {
+          await refreshSession();
+        }
+        setDemoMenuOpen(false);
+        router.push("/app");
+      }
+    } finally {
+      setSwitching(false);
+    }
+  }
+
   return (
     <header className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
       <div className="glass-panel mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-xl px-4 py-2.5 sm:px-5">
-        <Link href="/app" className="group flex items-center gap-2.5 min-w-0">
-          <BrandLogo size="md" showWordmark />
-          <span className="hidden h-4 w-px bg-[#1b191a]/[0.12] sm:inline-block" />
-          <span className="hidden truncate text-xs font-medium text-[#5c5758] sm:inline">
-            {shop.name}
-          </span>
-          {user?.email === "demo@mandaos.com.br" && (
-            <span className="rounded-md bg-[#f6eedc]/90 px-2 py-0.5 text-[10px] font-semibold text-[#755823] ring-1 ring-[#d8be86]/45">
-              Demo
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Link href="/app" className="group flex items-center gap-2.5 min-w-0">
+            <BrandLogo size="md" showWordmark />
+            <span className="hidden h-4 w-px bg-[#1b191a]/[0.12] sm:inline-block" />
+            <span className="hidden truncate text-xs font-medium text-[#5c5758] sm:inline">
+              {shop.name}
             </span>
+          </Link>
+
+          {isDemoAccount && (
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setDemoMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-md bg-[#f6eedc]/90 px-2 py-0.5 text-[10px] font-semibold text-[#755823] ring-1 ring-[#d8be86]/45 transition hover:bg-[#f6eedc]"
+                title="Trocar ramo ou recriar dados demo"
+              >
+                <span>{switching ? "..." : "Demo"}</span>
+                <ChevronDown className="h-3 w-3" />
+              </button>
+
+              {demoMenuOpen && (
+                <div className="glass-card absolute left-0 z-40 mt-2 w-56 rounded-xl p-2 shadow-xl">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-[#858081]">
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Recriar demo por ramo</span>
+                  </div>
+                  <div className="space-y-0.5">
+                    {DEMO_NICHE_LIST.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        disabled={switching}
+                        onClick={() => handleSwitchDemoNiche(item.key)}
+                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#1b191a] transition hover:bg-[#1b191a]/[0.06] disabled:opacity-50"
+                      >
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
-        </Link>
+        </div>
 
         <div className="flex items-center gap-2">
           <Link

@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { OrderStatus, ServiceOrder, ShopProfile } from "@/types/os";
 import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
+import { DEMO_NICHES, DemoNicheKey } from "@/lib/demo-seeds";
 import { buildShortShareUrl, publishSharedOrder } from "@/lib/share";
 
 const STORAGE_KEYS = {
@@ -43,6 +44,7 @@ interface OSContextValue {
   ensureShareUrl: (order: ServiceOrder) => Promise<string>;
   updateShop: (profile: ShopProfile) => Promise<void>;
   refreshSession: () => Promise<void>;
+  loadLocalDemoNiche: (niche: DemoNicheKey) => void;
   logout: () => Promise<void>;
   resetDemoData: () => void;
 }
@@ -336,11 +338,23 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
     setOrders([]);
   }
 
+  function loadLocalDemoNiche(niche: DemoNicheKey) {
+    if (isCloudMode) return;
+    const seed = DEMO_NICHES[niche];
+    const seededOrders: ServiceOrder[] = seed.orders.map((item) => ({
+      ...item,
+      id: generateInternalId(),
+    }));
+    setShop(seed.shop);
+    setOrders(seededOrders);
+    setNextNumber(1005);
+  }
+
   function resetDemoData() {
     if (isCloudMode) return;
     setOrders(SEED_ORDERS);
     setShop(DEFAULT_SHOP);
-    setNextNumber(1005);
+    setNextNumber(1001);
     try {
       localStorage.removeItem(STORAGE_KEYS.orders);
       localStorage.removeItem(STORAGE_KEYS.shop);
@@ -368,6 +382,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
         ensureShareUrl,
         updateShop,
         refreshSession,
+        loadLocalDemoNiche,
         logout,
         resetDemoData,
       }}
