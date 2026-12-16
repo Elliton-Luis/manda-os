@@ -4,14 +4,20 @@ import { verifyWarrantySeal } from "@/lib/warranty";
 
 export interface StoredShareRecord {
   order: Omit<ServiceOrder, "ownerToken">;
-  shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+  shop: Pick<
+    ShopProfile,
+    "name" | "phone" | "address" | "document" | "terms" | "logoUrl"
+  >;
   ownerTokenHash: string;
   updatedAt: string;
 }
 
 export interface PublicShareRecord {
   order: Omit<ServiceOrder, "ownerToken">;
-  shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+  shop: Pick<
+    ShopProfile,
+    "name" | "phone" | "address" | "document" | "terms" | "logoUrl"
+  >;
   verified: boolean;
   updatedAt: string;
 }

@@ -34,6 +34,19 @@ function sanitizeItems(raw: unknown): OrderItem[] {
   });
 }
 
+function sanitizePhotos(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter(
+      (v) =>
+        (v.startsWith("https://") && v.length <= 500) ||
+        (v.startsWith("data:image/") && v.length <= 250000)
+    )
+    .slice(0, 3);
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -127,6 +140,10 @@ export async function PATCH(
         body.estimatedDelivery !== undefined
           ? clampStr(body.estimatedDelivery, 20) || undefined
           : current.estimatedDelivery,
+      photos:
+        body.photos !== undefined
+          ? sanitizePhotos(body.photos)
+          : current.photos,
     };
 
     const warrantySeal = createWarrantySeal(
@@ -144,7 +161,7 @@ export async function PATCH(
             technical_notes = ?, items_json = ?, discount = ?,
             warranty_days = ?, paid = ?, payment_method = ?,
             assigned_to = ?, estimated_delivery = ?,
-            warranty_seal_json = ?, updated_at = ?
+            warranty_seal_json = ?, photos_json = ?, updated_at = ?
         WHERE id = ? AND shop_id = ?
       `,
       args: [
@@ -163,6 +180,7 @@ export async function PATCH(
         updatedOrder.assignedTo ?? null,
         updatedOrder.estimatedDelivery ?? null,
         JSON.stringify(warrantySeal),
+        JSON.stringify(updatedOrder.photos || []),
         nowIso,
         id,
         auth.shop.id,
@@ -178,6 +196,7 @@ export async function PATCH(
           address: auth.shop.address,
           document: auth.shop.document,
           terms: auth.shop.terms,
+          logoUrl: auth.shop.logoUrl,
         },
         ownerTokenHash: hashToken(auth.user.id),
         updatedAt: nowIso,

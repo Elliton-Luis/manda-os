@@ -3,11 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ImagePlus, Plus, RotateCcw, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
 import { ShopProfile } from "@/types/os";
 import { formatPhoneInput } from "@/lib/format";
+import {
+  compressImageClientSide,
+  uploadCompressedImage,
+} from "@/lib/image-compress";
 
 export default function ConfiguracoesPage() {
   const router = useRouter();
@@ -19,6 +23,24 @@ export default function ConfiguracoesPage() {
   const [newTech, setNewTech] = useState("");
   const [saved, setSaved] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const compressed = await compressImageClientSide(file, {
+        maxDimension: 320,
+        quality: 0.85,
+      });
+      const uploaded = await uploadCompressedImage(compressed, "logo");
+      setForm((prev) => ({ ...prev, logoUrl: uploaded.url }));
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
 
   useEffect(() => {
     if (needsAuth) router.replace("/entrar");
@@ -89,7 +111,57 @@ export default function ConfiguracoesPage() {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <section className="glass-card space-y-4 rounded-xl p-5 sm:p-6">
-            <div>
+            {/* Logo da loja */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {form.logoUrl ? (
+                  <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-[#1b191a]/[0.1] bg-[#f6f9fe]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={form.logoUrl}
+                      alt="Logo da loja"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-[#1b191a]/[0.18] bg-[#f6f9fe]/70 text-[#858081]">
+                    <ImagePlus className="h-5 w-5" />
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs font-medium text-[#1b191a]">
+                    Logo da loja
+                  </p>
+                  <p className="text-[11px] text-[#858081]">
+                    Aparece no cabeçalho do comprovante e PDF
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {form.logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, logoUrl: undefined })}
+                    className="rounded-lg px-2.5 py-1.5 text-xs text-[#858081] hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
+                  >
+                    Remover
+                  </button>
+                )}
+                <label className="btn-glass cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium">
+                  {uploadingLogo ? "Enviando..." : form.logoUrl ? "Trocar" : "Enviar"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingLogo}
+                    onChange={handleLogoUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="border-t border-[#1b191a]/[0.06] pt-4">
               <label className="block text-xs font-medium text-[#5c5758]">
                 Nome do estabelecimento *
               </label>

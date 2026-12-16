@@ -7,6 +7,19 @@ function clampStr(val: unknown, max: number): string {
   return val.trim().slice(0, max);
 }
 
+function sanitizeImageUrl(val: unknown): string | null {
+  if (typeof val !== "string") return null;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+  if (
+    (trimmed.startsWith("https://") && trimmed.length <= 500) ||
+    (trimmed.startsWith("data:image/") && trimmed.length <= 250000)
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
 export async function PUT(request: Request) {
   const auth = await getAuthenticatedContext();
   if (!auth) {
@@ -38,6 +51,7 @@ export async function PUT(request: Request) {
           .filter(Boolean)
           .slice(0, 50)
       : [];
+    const logoUrl = sanitizeImageUrl(body.logoUrl);
 
     const db = await ensureSchema();
     const nowIso = new Date().toISOString();
@@ -46,7 +60,8 @@ export async function PUT(request: Request) {
       sql: `
         UPDATE shops
         SET name = ?, tagline = ?, phone = ?, address = ?, document = ?,
-            default_warranty_days = ?, terms = ?, technicians_json = ?, updated_at = ?
+            default_warranty_days = ?, terms = ?, technicians_json = ?,
+            logo_url = ?, updated_at = ?
         WHERE id = ? AND user_id = ?
       `,
       args: [
@@ -58,6 +73,7 @@ export async function PUT(request: Request) {
         defaultWarrantyDays,
         terms,
         JSON.stringify(technicians),
+        logoUrl,
         nowIso,
         auth.shop.id,
         auth.user.id,

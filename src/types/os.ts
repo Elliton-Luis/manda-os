@@ -42,6 +42,7 @@ export interface ServiceOrder {
   paid: boolean;
   paymentMethod?: string;
   assignedTo?: string;
+  photos?: string[];
 }
 
 export type AccentColorKey = "blue" | "emerald" | "indigo" | "amber" | "slate";
@@ -56,6 +57,7 @@ export interface ShopProfile {
   terms: string;
   accentColor: AccentColorKey;
   technicians: string[];
+  logoUrl?: string;
 }
 
 export const ORDER_STATUS_META: Record<

@@ -43,6 +43,7 @@ async function loadFromTursoByCode(
         address: shop.address,
         document: shop.document,
         terms: shop.terms,
+        logoUrl: shop.logoUrl,
       },
       ownerTokenHash: hashToken(shopId),
       updatedAt: order.updatedAt,

@@ -35,6 +35,19 @@ function sanitizeItems(raw: unknown): OrderItem[] {
   });
 }
 
+function sanitizePhotos(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter(
+      (v) =>
+        (v.startsWith("https://") && v.length <= 500) ||
+        (v.startsWith("data:image/") && v.length <= 250000)
+    )
+    .slice(0, 3);
+}
+
 export async function GET() {
   const auth = await getAuthenticatedContext();
   if (!auth) {
@@ -116,6 +129,7 @@ export async function POST(request: Request) {
     const technicalNotes = clampStr(body.technicalNotes, 500) || undefined;
     const assignedTo = clampStr(body.assignedTo, 60) || undefined;
     const estimatedDelivery = clampStr(body.estimatedDelivery, 20) || undefined;
+    const photos = sanitizePhotos(body.photos);
 
     const orderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       id,
@@ -137,6 +151,7 @@ export async function POST(request: Request) {
       paid,
       paymentMethod,
       assignedTo,
+      photos: photos.length > 0 ? photos : undefined,
     };
 
     const warrantySeal = createWarrantySeal(orderBase, auth.shop, nowIso);
@@ -149,8 +164,8 @@ export async function POST(request: Request) {
           customer_name, customer_phone, item_title, item_details,
           reported_issue, technical_notes, items_json, discount,
           warranty_days, paid, payment_method, assigned_to,
-          estimated_delivery, warranty_seal_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          estimated_delivery, warranty_seal_json, photos_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         id,
@@ -172,6 +187,7 @@ export async function POST(request: Request) {
         assignedTo ?? null,
         estimatedDelivery ?? null,
         JSON.stringify(warrantySeal),
+        JSON.stringify(photos),
         nowIso,
         nowIso,
       ],
@@ -191,6 +207,7 @@ export async function POST(request: Request) {
         address: auth.shop.address,
         document: auth.shop.document,
         terms: auth.shop.terms,
+        logoUrl: auth.shop.logoUrl,
       },
       ownerTokenHash: hashToken(auth.user.id),
       updatedAt: nowIso,

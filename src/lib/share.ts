@@ -2,7 +2,10 @@ import { ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 
 export interface SharedOrderRecord {
   order: Omit<ServiceOrder, "ownerToken">;
-  shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+  shop: Pick<
+    ShopProfile,
+    "name" | "phone" | "address" | "document" | "terms" | "logoUrl"
+  >;
   verified?: boolean;
   updatedAt: string;
 }

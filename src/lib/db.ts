@@ -64,6 +64,7 @@ export async function ensureSchema(): Promise<Client> {
           default_warranty_days INTEGER NOT NULL DEFAULT 90,
           terms TEXT NOT NULL DEFAULT '',
           technicians_json TEXT NOT NULL DEFAULT '[]',
+          logo_url TEXT,
           next_order_number INTEGER NOT NULL DEFAULT 1001,
           updated_at TEXT NOT NULL,
           FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -89,6 +90,7 @@ export async function ensureSchema(): Promise<Client> {
           assigned_to TEXT,
           estimated_delivery TEXT,
           warranty_seal_json TEXT,
+          photos_json TEXT NOT NULL DEFAULT '[]',
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL,
           FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
@@ -97,6 +99,20 @@ export async function ensureSchema(): Promise<Client> {
         CREATE INDEX IF NOT EXISTS idx_orders_shop_created ON service_orders(shop_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_orders_share_code ON service_orders(share_code);
       `);
+
+      // Migração idempotente para bancos já criados
+      try {
+        await db.execute("ALTER TABLE shops ADD COLUMN logo_url TEXT");
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute(
+          "ALTER TABLE service_orders ADD COLUMN photos_json TEXT NOT NULL DEFAULT '[]'"
+        );
+      } catch {
+        // coluna já existe
+      }
     })().catch((err) => {
       schemaReadyPromise = null;
       throw err;
@@ -148,6 +164,7 @@ export function rowToShop(row: Record<string, unknown>): ShopProfile & { id: str
     terms: String(row.terms || ""),
     accentColor: "slate",
     technicians,
+    logoUrl: row.logo_url ? String(row.logo_url) : undefined,
   };
 }
 
@@ -158,6 +175,14 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
     if (Array.isArray(parsed)) items = parsed as OrderItem[];
   } catch {
     items = [];
+  }
+
+  let photos: string[] = [];
+  try {
+    const parsedPhotos = JSON.parse(String(row.photos_json || "[]"));
+    if (Array.isArray(parsedPhotos)) photos = parsedPhotos.map(String);
+  } catch {
+    photos = [];
   }
 
   let warrantySeal: WarrantySeal | undefined;
@@ -189,6 +214,7 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
     estimatedDelivery: row.estimated_delivery
       ? String(row.estimated_delivery)
       : undefined,
+    photos: photos.length > 0 ? photos : undefined,
     warrantySeal,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, Plus, Trash2, UserCheck } from "lucide-react";
+import { ArrowLeft, Camera, ChevronDown, Plus, Trash2, UserCheck, X } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import {
   ORDER_STATUS_META,
@@ -12,6 +12,11 @@ import {
   ServiceOrder,
 } from "@/types/os";
 import { calculateTotal, formatCurrency, formatPhoneInput } from "@/lib/format";
+import {
+  compressImageClientSide,
+  formatFileSize,
+  uploadCompressedImage,
+} from "@/lib/image-compress";
 
 interface OrderFormProps {
   existingOrder?: ServiceOrder;
@@ -82,6 +87,9 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [editingAssignee, setEditingAssignee] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(Boolean(existingOrder));
   const [saving, setSaving] = useState(false);
+  const [photos, setPhotos] = useState<string[]>(existingOrder?.photos ?? []);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState("");
 
   const total = calculateTotal({ items, discount });
 
@@ -95,6 +103,43 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
     setItems((prev) =>
       prev.length > 1 ? prev.filter((item) => item.id !== id) : prev
     );
+  }
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const remaining = 3 - photos.length;
+    if (remaining <= 0) return;
+
+    setUploadingPhoto(true);
+    setPhotoStatus("Comprimindo em 720p...");
+    try {
+      const added: string[] = [];
+      let lastSize = 0;
+      for (const file of files.slice(0, remaining)) {
+        const compressed = await compressImageClientSide(file, {
+          maxDimension: 1280,
+          quality: 0.78,
+        });
+        lastSize = compressed.sizeBytes;
+        const uploaded = await uploadCompressedImage(compressed, "photo");
+        added.push(uploaded.url);
+      }
+      if (added.length > 0) {
+        setPhotos((prev) => [...prev, ...added].slice(0, 3));
+        setPhotoStatus(`720p · ${formatFileSize(lastSize)}`);
+      }
+    } catch {
+      setPhotoStatus("Erro ao processar imagem.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  function removePhoto(index: number) {
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -125,6 +170,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         paid,
         paymentMethod: paid ? paymentMethod : undefined,
         assignedTo: assignedTo.trim() || undefined,
+        photos: photos.length > 0 ? photos : undefined,
         items: cleanedItems,
       };
 
@@ -376,6 +422,63 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                   Gerenciar equipe
                 </Link>
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* Fotos 720p (opcional, até 3) */}
+        <div className="border-t border-[#1b191a]/[0.06] pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Camera className="h-3.5 w-3.5 text-[#858081]" />
+              <span className="text-xs text-[#858081]">
+                Fotos ({photos.length}/3)
+              </span>
+              {photoStatus && (
+                <span className="text-[11px] text-[#5c5758]">
+                  · {photoStatus}
+                </span>
+              )}
+            </div>
+
+            {photos.length < 3 && (
+              <label className="btn-glass cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]">
+                {uploadingPhoto ? "Enviando..." : "Adicionar foto"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingPhoto}
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+            )}
+          </div>
+
+          {photos.length > 0 && (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {photos.map((src, idx) => (
+                <div
+                  key={`${src.slice(0, 32)}-${idx}`}
+                  className="relative aspect-4/3 overflow-hidden rounded-lg border border-[#1b191a]/[0.08] bg-[#eef2f7]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={src}
+                    alt={`Foto ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(idx)}
+                    aria-label={`Remover foto ${idx + 1}`}
+                    className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-[#201d1e]/80 text-[#f4f7fc] transition hover:bg-[#201d1e]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

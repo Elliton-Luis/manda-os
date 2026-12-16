@@ -16,6 +16,7 @@ import {
   Play,
   Printer,
   ThumbsUp,
+  X,
 } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import {
@@ -63,6 +64,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const [approving, setApproving] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [showMessagePreview, setShowMessagePreview] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
   const [remoteRecord, setRemoteRecord] = useState<SharedOrderRecord | null>(
     null
   );
@@ -411,15 +413,27 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
           {/* Cabeçalho Off-Black */}
           <header className="bg-[#201d1e] px-6 py-6 text-[#f4f7fc] sm:px-8">
             <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
-                  {shop.name}
-                </h1>
-                {(shop.phone || shop.address) && (
-                  <p className="mt-1 text-xs text-[#f4f7fc]/65">
-                    {[shop.phone, shop.address].filter(Boolean).join(" · ")}
-                  </p>
+              <div className="flex min-w-0 items-center gap-3.5">
+                {shop.logoUrl && (
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#f4f7fc]/10 ring-1 ring-[#f4f7fc]/15">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={shop.logoUrl}
+                      alt={shop.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
                 )}
+                <div className="min-w-0">
+                  <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
+                    {shop.name}
+                  </h1>
+                  {(shop.phone || shop.address) && (
+                    <p className="mt-1 text-xs text-[#f4f7fc]/65">
+                      {[shop.phone, shop.address].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="shrink-0 text-right">
@@ -632,6 +646,31 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </p>
                 </div>
               )}
+
+              {order.photos && order.photos.length > 0 && (
+                <div className="pt-2">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#858081]">
+                    Fotos do registro
+                  </p>
+                  <div className="mt-2 grid grid-cols-3 gap-2.5">
+                    {order.photos.map((src, idx) => (
+                      <button
+                        key={`${src.slice(0, 32)}-${idx}`}
+                        type="button"
+                        onClick={() => setLightboxPhoto(src)}
+                        className="group aspect-4/3 overflow-hidden rounded-lg border border-[#1b191a]/[0.08] bg-[#eef2f7] transition hover:opacity-95"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={src}
+                          alt={`Registro ${idx + 1}`}
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Valores */}
@@ -743,6 +782,30 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
           </Link>
         </div>
       </main>
+
+      {/* Lightbox para ampliar foto */}
+      {lightboxPhoto && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#1b191a]/80 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxPhoto(null)}
+            aria-label="Fechar imagem"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[#f4f7fc]/15 text-[#f4f7fc] hover:bg-[#f4f7fc]/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxPhoto}
+            alt="Foto ampliada"
+            className="max-h-[88vh] max-w-full rounded-xl object-contain shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 }

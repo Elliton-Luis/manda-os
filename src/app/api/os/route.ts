@@ -19,7 +19,7 @@ import {
 } from "@/types/os";
 import { createWarrantySeal } from "@/lib/warranty";
 
-const MAX_BODY_BYTES = 16 * 1024; // 16 KB
+const MAX_BODY_BYTES = 512 * 1024; // 512 KB (permite até 3 fotos comprimidas em 720p caso R2 não esteja ativo)
 const VALID_STATUSES = new Set<string>(Object.keys(ORDER_STATUS_META));
 
 function clampStr(val: unknown, max: number): string {
@@ -51,6 +51,31 @@ function sanitizeItems(raw: unknown): OrderItem[] {
       unitPrice: clampNum(obj.unitPrice, 0, 10000000),
     };
   });
+}
+
+function sanitizePhotos(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter(
+      (v) =>
+        (v.startsWith("https://") && v.length <= 500) ||
+        (v.startsWith("data:image/") && v.length <= 200000)
+    )
+    .slice(0, 3);
+}
+
+function sanitizeImageUrl(val: unknown): string | undefined {
+  if (typeof val !== "string") return undefined;
+  const trimmed = val.trim();
+  if (
+    (trimmed.startsWith("https://") && trimmed.length <= 500) ||
+    (trimmed.startsWith("data:image/") && trimmed.length <= 150000)
+  ) {
+    return trimmed;
+  }
+  return undefined;
 }
 
 export async function POST(request: Request) {
@@ -136,7 +161,10 @@ export async function POST(request: Request) {
       address: clampStr(rawShop.address, 140),
       document: clampStr(rawShop.document, 30),
       terms: clampStr(rawShop.terms, 600),
+      logoUrl: sanitizeImageUrl(rawShop.logoUrl),
     };
+
+    const photos = sanitizePhotos(rawOrder.photos);
 
     const cleanOrderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       id: clampStr(rawOrder.id, 40),
@@ -160,6 +188,7 @@ export async function POST(request: Request) {
         ? clampStr(rawOrder.paymentMethod, 40) || undefined
         : undefined,
       assignedTo: clampStr(rawOrder.assignedTo, 60) || undefined,
+      photos: photos.length > 0 ? photos : undefined,
     };
 
     const warrantySeal = createWarrantySeal(cleanOrderBase, cleanShop);
