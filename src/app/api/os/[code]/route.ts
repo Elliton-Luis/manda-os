@@ -10,6 +10,7 @@ import {
   toPublicRecord,
 } from "@/lib/kv";
 import { ensureSchema, isTursoConfigured, rowToOrder, rowToShop } from "@/lib/db";
+import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 
 async function loadFromTursoByCode(
   code: string
@@ -104,6 +105,10 @@ export async function PATCH(
   context: { params: Promise<{ code: string }> }
 ) {
   try {
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+    }
+
     const ip = getClientIp(request);
     const allowed = await checkRateLimit(`patch:${ip}`, 10, 60);
     if (!allowed) {
@@ -118,7 +123,9 @@ export async function PATCH(
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 
-    const body = (await request.json().catch(() => ({}))) as { action?: string };
+    const parsed = await readJsonWithLimit<{ action?: unknown }>(request, 4 * 1024);
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const body = parsed.data || {};
     if (body.action !== "approve") {
       return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
     }

@@ -52,7 +52,8 @@ async function getAdminRevokedBefore(): Promise<number> {
     if (res.rows.length === 0) return 0;
     return Number(res.rows[0].value) || 0;
   } catch {
-    return 0;
+    // Fail-closed: em caso de falha transitória no banco, não aceita cookies potencialmente revogados
+    return Number.MAX_SAFE_INTEGER;
   }
 }
 
@@ -70,8 +71,8 @@ export async function createAdminCookie(): Promise<void> {
   });
 }
 
-export async function clearAdminCookie(): Promise<void> {
-  if (isTursoConfigured()) {
+export async function clearAdminCookie(revokeGlobal = false): Promise<void> {
+  if (revokeGlobal && isTursoConfigured()) {
     try {
       const db = await ensureSchema();
       const nowMs = Date.now();
@@ -123,7 +124,7 @@ export async function isAdminAuthenticated(): Promise<boolean> {
   if (!timingSafeSecretCompare(raw, expected)) return false;
 
   const revokedBefore = await getAdminRevokedBefore();
-  if (iatMs < revokedBefore) return false;
+  if (iatMs <= revokedBefore) return false;
 
   return true;
 }

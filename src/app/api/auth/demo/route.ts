@@ -13,6 +13,7 @@ import {
 import { createWarrantySeal } from "@/lib/warranty";
 import { encryptPii } from "@/lib/crypto";
 import { DEMO_NICHES, DemoNicheKey } from "@/lib/demo-seeds";
+import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 import { ServiceOrder } from "@/types/os";
 
 export const DEMO_EMAIL = "demo@mandaos.com.br";
@@ -143,11 +144,19 @@ async function replaceDemoData(
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
+  }
+
   let body: { niche?: string; reset?: boolean } = {};
-  try {
-    body = (await request.json()) as { niche?: string; reset?: boolean };
-  } catch {
-    body = {};
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 0) {
+    const parsed = await readJsonWithLimit<{ niche?: string; reset?: boolean }>(
+      request,
+      4 * 1024
+    );
+    if (parsed.errorResponse) return parsed.errorResponse;
+    body = parsed.data || {};
   }
 
   const niche = resolveNiche(body.niche);

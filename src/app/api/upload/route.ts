@@ -44,6 +44,14 @@ export async function POST(request: Request) {
       folder = `shops/${auth.shop.id}`;
     }
 
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > MAX_UPLOAD_BYTES + 64 * 1024) {
+      return NextResponse.json(
+        { error: "Imagem excede o limite de 500 KB." },
+        { status: 413 }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get("file");
     const kind = String(formData.get("kind") || "photo") === "logo" ? "logo" : "photo";

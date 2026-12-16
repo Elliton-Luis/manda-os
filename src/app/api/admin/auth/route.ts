@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   clearAdminCookie,
   createAdminCookie,
+  isAdminAuthenticated,
   isAdminSecretConfigured,
   verifyAdminPassword,
 } from "@/lib/admin-auth";
@@ -51,6 +52,7 @@ export async function DELETE(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
   }
-  await clearAdminCookie();
+  const wasAdmin = await isAdminAuthenticated();
+  await clearAdminCookie(wasAdmin);
   return NextResponse.json({ ok: true });
 }
