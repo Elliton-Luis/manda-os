@@ -4,7 +4,10 @@ import { ensureSchema, isTursoConfigured, rowToShop } from "@/lib/db";
 import { ShopProfile } from "@/types/os";
 
 export const SESSION_COOKIE_NAME = "mandaos_session";
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 365;
+const SESSION_MAX_AGE_SECONDS = SESSION_DAYS * 24 * 60 * 60;
+// Renova automaticamente a sessão (sliding session) sempre que passarem 30 dias de uso
+const SLIDING_RENEW_THRESHOLD_MS = (SESSION_DAYS - 30) * 24 * 60 * 60 * 1000;
 
 export interface AuthenticatedContext {
   user: {
@@ -54,6 +57,7 @@ export async function createSession(userId: string): Promise<string> {
     secure: process.env.NODE_ENV === "production",
     path: "/",
     expires,
+    maxAge: SESSION_MAX_AGE_SECONDS,
   });
 
   return rawToken;
@@ -110,6 +114,35 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
     if (sessionRes.rows.length === 0) return null;
     const userRow = sessionRes.rows[0];
     const userId = String(userRow.user_id);
+    const userEmail = String(userRow.user_email);
+    const isDemo = userEmail.toLowerCase() === "demo@mandaos.com.br";
+
+    // Sliding session: estende automaticamente por +365 dias para contas reais (usuário nunca precisa logar de novo)
+    if (!isDemo && userRow.expires_at) {
+      const expiresAtMs = new Date(String(userRow.expires_at)).getTime();
+      if (
+        Number.isFinite(expiresAtMs) &&
+        expiresAtMs - Date.now() < SLIDING_RENEW_THRESHOLD_MS
+      ) {
+        const nextExpires = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
+        try {
+          await db.execute({
+            sql: "UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
+            args: [nextExpires.toISOString(), tokenHash],
+          });
+          cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/",
+            expires: nextExpires,
+            maxAge: SESSION_MAX_AGE_SECONDS,
+          });
+        } catch {
+          // Em Server Components read-only o cookie será renovado na próxima chamada de API (/api/auth/me)
+        }
+      }
+    }
 
     const shopRes = await db.execute({
       sql: "SELECT * FROM shops WHERE user_id = ? LIMIT 1",
@@ -119,13 +152,12 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
     if (shopRes.rows.length === 0) return null;
     const rawShopRow = shopRes.rows[0] as unknown as Record<string, unknown>;
     const shop = rowToShop(rawShopRow);
-    const userEmail = String(userRow.user_email);
 
     return {
       user: {
         id: userId,
         email: userEmail,
-        isDemo: userEmail.toLowerCase() === "demo@mandaos.com.br",
+        isDemo,
       },
       shop: {
         ...shop,
