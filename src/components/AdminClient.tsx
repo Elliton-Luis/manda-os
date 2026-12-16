@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { DEMO_NICHE_LIST, DemoNicheKey } from "@/lib/demo-seeds";
 import { useOS } from "@/context/OSContext";
@@ -157,6 +158,10 @@ export function AdminClient({
   const [openingDemo, setOpeningDemo] = useState(false);
   const [deletingDemo, setDeletingDemo] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [overlayState, setOverlayState] = useState<{
+    title: string;
+    subtitle: string;
+  } | null>(null);
 
   // Step-up 2FA modal para Backup JSON
   const [backupModalOpen, setBackupModalOpen] = useState(false);
@@ -203,6 +208,10 @@ export function AdminClient({
   async function handleGoogleLogin() {
     setAuthError("");
     setSubmitting(true);
+    setOverlayState({
+      title: "Conectando ao Google...",
+      subtitle: "Preparando autenticação segura com PKCE...",
+    });
     try {
       const res = await fetch("/api/admin/google/start", {
         method: "POST",
@@ -212,12 +221,15 @@ export function AdminClient({
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         setAuthError(data.error || "Não foi possível iniciar o login Google.");
+        setOverlayState(null);
         return;
       }
       const data = (await res.json()) as { url?: string };
       if (data.url) {
         window.location.href = data.url;
+        return;
       }
+      setOverlayState(null);
     } finally {
       setSubmitting(false);
     }
@@ -227,6 +239,10 @@ export function AdminClient({
     e.preventDefault();
     setAuthError("");
     setSubmitting(true);
+    setOverlayState({
+      title: "Verificando credenciais...",
+      subtitle: "Validando chave administrativa no servidor...",
+    });
     try {
       const res = await fetch("/api/admin/auth", {
         method: "POST",
@@ -249,6 +265,7 @@ export function AdminClient({
       await loadAdminData();
     } finally {
       setSubmitting(false);
+      setOverlayState(null);
     }
   }
 
@@ -256,6 +273,10 @@ export function AdminClient({
     e.preventDefault();
     setAuthError("");
     setSubmitting(true);
+    setOverlayState({
+      title: "Validando código 2FA...",
+      subtitle: "Confirmando código de 6 dígitos e criando sessão segura...",
+    });
     try {
       const res = await fetch("/api/admin/totp", {
         method: "POST",
@@ -272,21 +293,35 @@ export function AdminClient({
       await loadAdminData();
     } finally {
       setSubmitting(false);
+      setOverlayState(null);
     }
   }
 
   async function handleLogout() {
-    await fetch("/api/admin/auth", { method: "DELETE" });
-    setAuthorized(false);
-    setPendingTotp(false);
-    setShops([]);
-    setSessions([]);
-    setAuditLogs([]);
+    setOverlayState({
+      title: "Encerrando sessão administrativa...",
+      subtitle: "Revogando cookies e acessos ativos no servidor...",
+    });
+    try {
+      await fetch("/api/admin/auth", { method: "DELETE" });
+      setAuthorized(false);
+      setPendingTotp(false);
+      setShops([]);
+      setSessions([]);
+      setAuditLogs([]);
+      window.location.assign("/");
+    } catch {
+      setOverlayState(null);
+    }
   }
 
   async function handleDownloadBackup(code?: string) {
     setBackupError("");
     setDownloadingBackup(true);
+    setOverlayState({
+      title: "Gerando Backup JSON...",
+      subtitle: "Exportando usuários, lojas, pedidos e fotos com segurança...",
+    });
     try {
       const headers: Record<string, string> = {};
       if (code) headers["x-admin-totp"] = code;
@@ -314,11 +349,18 @@ export function AdminClient({
       await loadAdminData();
     } finally {
       setDownloadingBackup(false);
+      setOverlayState(null);
     }
   }
 
   async function handleToggleRegistration() {
     setTogglingRegistration(true);
+    setOverlayState({
+      title: registrationEnabled
+        ? "Fechando criação de contas..."
+        : "Liberando criação de contas...",
+      subtitle: "Atualizando permissão global no banco de dados...",
+    });
     try {
       const res = await fetch("/api/admin/shops", {
         method: "PATCH",
@@ -333,11 +375,18 @@ export function AdminClient({
       }
     } finally {
       setTogglingRegistration(false);
+      setOverlayState(null);
     }
   }
 
   async function handleToggleDemo() {
     setTogglingDemo(true);
+    setOverlayState({
+      title: demoEnabled ? "Bloqueando conta demo..." : "Liberando conta demo...",
+      subtitle: demoEnabled
+        ? "Ocultando acesso demo e encerrando sessões de teste..."
+        : "Ativando botão de demonstração no site...",
+    });
     try {
       const res = await fetch("/api/admin/shops", {
         method: "PATCH",
@@ -349,11 +398,16 @@ export function AdminClient({
       }
     } finally {
       setTogglingDemo(false);
+      setOverlayState(null);
     }
   }
 
   async function handleOpenDemoDirect() {
     setOpeningDemo(true);
+    setOverlayState({
+      title: "Preparando conta demo...",
+      subtitle: "Criando ordens de exemplo do ramo selecionado...",
+    });
     try {
       if (!demoEnabled) {
         await fetch("/api/admin/shops", {
@@ -370,7 +424,9 @@ export function AdminClient({
       if (res.ok) {
         await refreshSession();
         router.push("/app");
+        return;
       }
+      setOverlayState(null);
     } finally {
       setOpeningDemo(false);
     }
@@ -385,6 +441,10 @@ export function AdminClient({
       return;
     }
     setDeletingDemo(true);
+    setOverlayState({
+      title: "Excluindo conta demo...",
+      subtitle: "Removendo pedidos de teste do banco e do cache público...",
+    });
     try {
       const res = await fetch("/api/admin/shops", {
         method: "PATCH",
@@ -396,6 +456,7 @@ export function AdminClient({
       }
     } finally {
       setDeletingDemo(false);
+      setOverlayState(null);
     }
   }
 
@@ -404,6 +465,15 @@ export function AdminClient({
     action: "add_30d" | "pause" | "activate"
   ) {
     setBusyId(shopId);
+    const titles = {
+      add_30d: "Registrando renovação (+30 dias)...",
+      pause: "Pausando acesso da loja...",
+      activate: "Reativando acesso da loja...",
+    };
+    setOverlayState({
+      title: titles[action],
+      subtitle: "Atualizando assinatura no banco de dados...",
+    });
     try {
       const res = await fetch("/api/admin/shops", {
         method: "PATCH",
@@ -415,6 +485,7 @@ export function AdminClient({
       }
     } finally {
       setBusyId(null);
+      setOverlayState(null);
     }
   }
 
@@ -423,6 +494,13 @@ export function AdminClient({
     action: "approve_user" | "reject_user"
   ) {
     setBusyId(userId);
+    setOverlayState({
+      title:
+        action === "approve_user"
+          ? "Aprovando cadastro..."
+          : "Recusando cadastro...",
+      subtitle: "Atualizando status da conta no servidor...",
+    });
     try {
       const res = await fetch("/api/admin/shops", {
         method: "PATCH",
@@ -434,11 +512,16 @@ export function AdminClient({
       }
     } finally {
       setBusyId(null);
+      setOverlayState(null);
     }
   }
 
   async function handleRevokeSession(sessionKey: string) {
     setBusyId(sessionKey);
+    setOverlayState({
+      title: "Encerrando sessão do dispositivo...",
+      subtitle: "Revogando refresh token imediatamente no banco...",
+    });
     try {
       const res = await fetch("/api/admin/shops", {
         method: "PATCH",
@@ -450,6 +533,7 @@ export function AdminClient({
       }
     } finally {
       setBusyId(null);
+      setOverlayState(null);
     }
   }
 
@@ -507,6 +591,12 @@ export function AdminClient({
             </button>
           </form>
         </div>
+
+        <ActionFeedbackOverlay
+          visible={Boolean(overlayState)}
+          title={overlayState?.title || ""}
+          subtitle={overlayState?.subtitle || ""}
+        />
       </div>
     );
   }
@@ -580,6 +670,12 @@ export function AdminClient({
             )}
           </div>
         </div>
+
+        <ActionFeedbackOverlay
+          visible={Boolean(overlayState)}
+          title={overlayState?.title || ""}
+          subtitle={overlayState?.subtitle || ""}
+        />
       </div>
     );
   }
@@ -1258,6 +1354,11 @@ export function AdminClient({
           </div>
         </div>
       )}
+      <ActionFeedbackOverlay
+        visible={Boolean(overlayState)}
+        title={overlayState?.title || ""}
+        subtitle={overlayState?.subtitle || ""}
+      />
     </div>
   );
 }
