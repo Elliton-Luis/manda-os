@@ -244,7 +244,7 @@ export function HelpAssistant() {
 
               return (
                 <div key={msg.id} className="animate-msg-enter space-y-2">
-                  <div className="max-w-[92%] rounded-xl rounded-bl-sm border border-[#1b191a]/[0.07] bg-[#f8fbff]/90 px-3.5 py-2.5 text-xs leading-relaxed text-[#282526]">
+                  <div className="max-w-[92%] rounded-xl rounded-bl-sm border border-[#1b191a]/[0.13] bg-[#dfe6f1]/95 px-3.5 py-2.5 text-xs leading-relaxed text-[#1b191a] shadow-xs">
                     {renderFormattedText(msg.text)}
 
                     {msg.actionLink && (
@@ -279,7 +279,7 @@ export function HelpAssistant() {
 
             {typing && (
               <div className="animate-msg-enter flex items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-xl rounded-bl-sm border border-[#1b191a]/[0.07] bg-[#f8fbff]/90 px-3.5 py-2 text-xs text-[#5c5758]">
+                <div className="inline-flex items-center gap-1.5 rounded-xl rounded-bl-sm border border-[#1b191a]/[0.13] bg-[#dfe6f1]/95 px-3.5 py-2 text-xs text-[#454142]">
                   <span>Digitando</span>
                   <span className="inline-flex gap-0.5">
                     <span className="h-1 w-1 animate-bounce rounded-full bg-[#5c5758] [animation-delay:-0.2s]" />
