@@ -101,6 +101,12 @@ export async function ensureSchema(): Promise<Client> {
 
         CREATE INDEX IF NOT EXISTS idx_orders_shop_created ON service_orders(shop_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_orders_share_code ON service_orders(share_code);
+
+        CREATE TABLE IF NOT EXISTS app_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
       `);
 
       // Migração idempotente para bancos já criados
@@ -136,6 +142,42 @@ export async function ensureSchema(): Promise<Client> {
 
   await schemaReadyPromise;
   return db;
+}
+
+export async function getDemoEnabled(): Promise<boolean> {
+  if (!isTursoConfigured()) return true;
+  try {
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: "SELECT value FROM app_settings WHERE key = 'demo_enabled' LIMIT 1",
+      args: [],
+    });
+    if (res.rows.length === 0) return false; // Bloqueado por padrão em produção
+    return String(res.rows[0].value) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export async function setDemoEnabled(enabled: boolean): Promise<void> {
+  const db = await ensureSchema();
+  const nowIso = new Date().toISOString();
+  await db.execute({
+    sql: `
+      INSERT INTO app_settings (key, value, updated_at)
+      VALUES ('demo_enabled', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `,
+    args: [enabled ? "1" : "0", nowIso],
+  });
+
+  // Ao bloquear a demo, encerra imediatamente todas as sessões ativas da conta demo
+  if (!enabled) {
+    await db.execute({
+      sql: "DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email = 'demo@mandaos.com.br')",
+      args: [],
+    });
+  }
 }
 
 export async function pingTurso(): Promise<{

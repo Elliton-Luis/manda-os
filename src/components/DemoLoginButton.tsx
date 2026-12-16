@@ -21,7 +21,7 @@ export function DemoLoginButton({
   showSparkle = false,
 }: DemoLoginButtonProps) {
   const router = useRouter();
-  const { refreshSession, loadLocalDemoNiche } = useOS();
+  const { refreshSession, loadLocalDemoNiche, demoEnabled, hydrated } = useOS();
   const [open, setOpen] = useState(false);
   const [loadingNiche, setLoadingNiche] = useState<DemoNicheKey | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -61,6 +61,10 @@ export function DemoLoginButton({
     } finally {
       setLoadingNiche(null);
     }
+  }
+
+  if (!hydrated || !demoEnabled) {
+    return null;
   }
 
   return (

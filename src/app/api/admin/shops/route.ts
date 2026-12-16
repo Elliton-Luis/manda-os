@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { ensureSchema, isTursoConfigured, pingTurso } from "@/lib/db";
+import {
+  ensureSchema,
+  getDemoEnabled,
+  isTursoConfigured,
+  pingTurso,
+  setDemoEnabled,
+} from "@/lib/db";
 import { pingRedis } from "@/lib/kv";
 import { getR2Status } from "@/lib/r2";
 
@@ -12,7 +18,11 @@ export async function GET() {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  const [redis, turso] = await Promise.all([pingRedis(), pingTurso()]);
+  const [redis, turso, demoEnabled] = await Promise.all([
+    pingRedis(),
+    pingTurso(),
+    getDemoEnabled(),
+  ]);
   const r2 = getR2Status();
 
   if (!isTursoConfigured()) {
@@ -22,6 +32,7 @@ export async function GET() {
         turso: turso.pingOk,
         r2: r2.configured,
       },
+      demoEnabled,
       shops: [],
     });
   }
@@ -59,6 +70,7 @@ export async function GET() {
         turso: turso.pingOk,
         r2: r2.configured,
       },
+      demoEnabled,
       shops,
     });
   } catch (error) {
@@ -87,8 +99,14 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as {
       shopId?: string;
-      action?: "add_30d" | "pause" | "activate";
+      action?: "add_30d" | "pause" | "activate" | "toggle_demo";
+      enabled?: boolean;
     };
+
+    if (body.action === "toggle_demo") {
+      await setDemoEnabled(Boolean(body.enabled));
+      return NextResponse.json({ ok: true, demoEnabled: Boolean(body.enabled) });
+    }
 
     const shopId = (body.shopId || "").trim();
     const action = body.action;

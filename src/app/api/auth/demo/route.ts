@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { ensureSchema, isTursoConfigured } from "@/lib/db";
+import { ensureSchema, getDemoEnabled, isTursoConfigured } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 import {
   checkRateLimit,
@@ -148,6 +148,14 @@ export async function POST(request: Request) {
       ok: true,
       niche,
     });
+  }
+
+  const demoEnabled = await getDemoEnabled();
+  if (!demoEnabled) {
+    return NextResponse.json(
+      { error: "Conta demo desativada no momento." },
+      { status: 403 }
+    );
   }
 
   try {

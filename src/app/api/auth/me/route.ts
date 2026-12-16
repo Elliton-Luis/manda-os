@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import { isTursoConfigured } from "@/lib/db";
+import { getDemoEnabled, isTursoConfigured } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
 
 export async function GET() {
@@ -9,14 +9,20 @@ export async function GET() {
   if (!dbConfigured) {
     return NextResponse.json({
       dbConfigured: false,
+      demoEnabled: true,
       user: null,
       shop: null,
     });
   }
 
-  const auth = await getAuthenticatedContext();
+  const [auth, demoEnabled] = await Promise.all([
+    getAuthenticatedContext(),
+    getDemoEnabled(),
+  ]);
+
   return NextResponse.json({
     dbConfigured: true,
+    demoEnabled,
     user: auth?.user ?? null,
     shop: auth?.shop ?? null,
   });

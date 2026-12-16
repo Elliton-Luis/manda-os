@@ -30,6 +30,8 @@ export default function AdminPage() {
 
   const [shops, setShops] = useState<AdminShopRow[]>([]);
   const [health, setHealth] = useState<HealthSummary | null>(null);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [togglingDemo, setTogglingDemo] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadShops = useCallback(async () => {
@@ -42,12 +44,30 @@ export default function AdminPage() {
       const data = (await res.json()) as {
         shops: AdminShopRow[];
         health: HealthSummary;
+        demoEnabled?: boolean;
       };
       setShops(data.shops || []);
       setHealth(data.health || null);
+      setDemoEnabled(Boolean(data.demoEnabled));
       setAuthorized(true);
     }
   }, []);
+
+  async function handleToggleDemo() {
+    setTogglingDemo(true);
+    try {
+      const res = await fetch("/api/admin/shops", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_demo", enabled: !demoEnabled }),
+      });
+      if (res.ok) {
+        await loadShops();
+      }
+    } finally {
+      setTogglingDemo(false);
+    }
+  }
 
   useEffect(() => {
     void loadShops();
@@ -215,7 +235,49 @@ export default function AdminPage() {
           </div>
         )}
 
-        <h1 className="mt-5 text-xl font-semibold tracking-tight text-[#1b191a]">
+        {/* Controle do Modo Demonstração */}
+        <section className="glass-card mt-5 flex flex-col justify-between gap-3 rounded-xl p-4 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-[#1b191a]">
+                Acesso à Conta Demo
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                  demoEnabled
+                    ? "bg-[#e2f1e8]/90 text-[#285e40]"
+                    : "bg-[#f5e6e8]/85 text-[#7d434a]"
+                }`}
+              >
+                {demoEnabled ? "Liberado" : "Bloqueado"}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[#5c5758]">
+              {demoEnabled
+                ? "Botão de demo visível no site para apresentações."
+                : "Bloqueado para evitar uso gratuito contínuo. Libere só ao apresentar."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={togglingDemo}
+            onClick={handleToggleDemo}
+            className={`shrink-0 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-50 ${
+              demoEnabled
+                ? "border border-[#b83b45]/45 bg-[#f5e6e8]/55 text-[#9c2f38] transition duration-400 hover:border-[#b83b45] hover:bg-[#f5e6e8]"
+                : "btn-ink"
+            }`}
+          >
+            {togglingDemo
+              ? "Atualizando..."
+              : demoEnabled
+                ? "Bloquear demo"
+                : "Liberar demo"}
+          </button>
+        </section>
+
+        <h1 className="mt-6 text-xl font-semibold tracking-tight text-[#1b191a]">
           Lojas cadastradas ({shops.length})
         </h1>
 
