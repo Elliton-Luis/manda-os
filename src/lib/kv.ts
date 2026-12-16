@@ -1,12 +1,74 @@
+import crypto from "crypto";
 import { ServiceOrder, ShopProfile } from "@/types/os";
 
 export interface StoredShareRecord {
-  order: ServiceOrder;
+  order: Omit<ServiceOrder, "ownerToken">;
+  shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
+  ownerTokenHash: string;
+  updatedAt: string;
+}
+
+export interface PublicShareRecord {
+  order: Omit<ServiceOrder, "ownerToken">;
   shop: Pick<ShopProfile, "name" | "phone" | "address" | "document" | "terms">;
   updatedAt: string;
 }
 
 const memoryFallback = new Map<string, StoredShareRecord>();
+const memoryRateLimit = new Map<string, { count: number; expiresAt: number }>();
+
+const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
+
+export function generateSecureCode(length = 8): string {
+  const bytes = crypto.randomBytes(length);
+  let code = "";
+  for (let i = 0; i < length; i++) {
+    code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  }
+  return code;
+}
+
+export function generateOwnerToken(): string {
+  return crypto.randomBytes(24).toString("base64url");
+}
+
+export function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export function verifyOwnerToken(
+  providedToken: string | undefined,
+  expectedHash: string
+): boolean {
+  if (!providedToken || !expectedHash) return false;
+  const providedHash = hashToken(providedToken);
+  const a = Buffer.from(providedHash, "hex");
+  const b = Buffer.from(expectedHash, "hex");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function maskPhoneForPublic(phone?: string): string {
+  if (!phone) return "";
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 4) return "";
+  const last4 = digits.slice(-4);
+  if (digits.length >= 10) {
+    return `(${digits.slice(0, 2)}) •••••-${last4}`;
+  }
+  return `••••-${last4}`;
+}
+
+export function toPublicRecord(record: StoredShareRecord): PublicShareRecord {
+  return {
+    order: {
+      ...record.order,
+      customerPhone: maskPhoneForPublic(record.order.customerPhone),
+    },
+    shop: record.shop,
+    updatedAt: record.updatedAt,
+  };
+}
 
 function getRestConfig() {
   const url =
@@ -16,10 +78,6 @@ function getRestConfig() {
 
   if (!url || !token) return null;
   return { url: url.replace(/\/$/, ""), token };
-}
-
-export function isPersistentStorageConfigured(): boolean {
-  return Boolean(getRestConfig());
 }
 
 function keyFor(code: string): string {
@@ -51,6 +109,48 @@ async function runRedisCommand(args: (string | number)[]) {
   return data.result;
 }
 
+export function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0].trim() || "unknown";
+  }
+  return request.headers.get("x-real-ip") || "unknown";
+}
+
+export async function checkRateLimit(
+  bucket: string,
+  limit: number,
+  windowSeconds: number
+): Promise<boolean> {
+  const cfg = getRestConfig();
+  const key = `osfacil:rl:${bucket}`;
+
+  if (!cfg) {
+    const now = Date.now();
+    const entry = memoryRateLimit.get(key);
+    if (!entry || entry.expiresAt <= now) {
+      memoryRateLimit.set(key, {
+        count: 1,
+        expiresAt: now + windowSeconds * 1000,
+      });
+      return true;
+    }
+    if (entry.count >= limit) return false;
+    entry.count += 1;
+    return true;
+  }
+
+  try {
+    const count = Number(await runRedisCommand(["INCR", key]));
+    if (count === 1) {
+      await runRedisCommand(["EXPIRE", key, windowSeconds]);
+    }
+    return count <= limit;
+  } catch {
+    return true;
+  }
+}
+
 export async function saveSharedOrder(
   code: string,
   record: StoredShareRecord
@@ -61,7 +161,6 @@ export async function saveSharedOrder(
     return { persistent: false };
   }
 
-  // Salva por 180 dias (15552000 segundos) — renova a cada atualização
   await runRedisCommand([
     "SET",
     keyFor(code),

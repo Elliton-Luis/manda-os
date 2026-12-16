@@ -3,11 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { OrderStatus, ServiceOrder, ShopProfile } from "@/types/os";
 import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
-import {
-  buildShortShareUrl,
-  generateClientShareCode,
-  publishSharedOrder,
-} from "@/lib/share";
+import { buildShortShareUrl, publishSharedOrder } from "@/lib/share";
 
 const STORAGE_KEYS = {
   orders: "os-facil:v1:orders",
@@ -102,18 +98,28 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   }, [nextNumber, hydrated]);
 
   function syncOrderInBackground(order: ServiceOrder, currentShop: ShopProfile) {
-    if (!order.shareCode) return;
-    void publishSharedOrder(order, currentShop);
+    void publishSharedOrder(order, currentShop).then((res) => {
+      if (!res?.code) return;
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === order.id
+            ? {
+                ...o,
+                shareCode: res.code,
+                ownerToken: res.ownerToken || o.ownerToken,
+              }
+            : o
+        )
+      );
+    });
   }
 
   function createOrder(input: NewOrderInput): ServiceOrder {
     const nowIso = new Date().toISOString();
     const num = nextNumber;
-    const shareCode = generateClientShareCode(6);
     const newOrder: ServiceOrder = {
       ...input,
       id: `os-${num}`,
-      shareCode,
       number: num,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -134,7 +140,9 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
           ...input,
           updatedAt: nowIso,
         };
-        syncOrderInBackground(updated, shop);
+        if (updated.shareCode && updated.ownerToken) {
+          syncOrderInBackground(updated, shop);
+        }
         return updated;
       })
     );
@@ -158,7 +166,9 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
             : undefined,
           updatedAt: nowIso,
         };
-        syncOrderInBackground(updated, shop);
+        if (updated.shareCode && updated.ownerToken) {
+          syncOrderInBackground(updated, shop);
+        }
         return updated;
       })
     );
@@ -179,20 +189,24 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
 
   async function ensureShareUrl(order: ServiceOrder): Promise<string> {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const code = order.shareCode || generateClientShareCode(6);
-    const withCode: ServiceOrder = order.shareCode
-      ? order
-      : { ...order, shareCode: code };
+    const res = await publishSharedOrder(order, shop);
 
-    if (!order.shareCode) {
+    if (res?.code) {
       setOrders((prev) =>
-        prev.map((o) => (o.id === order.id ? { ...o, shareCode: code } : o))
+        prev.map((o) =>
+          o.id === order.id
+            ? {
+                ...o,
+                shareCode: res.code,
+                ownerToken: res.ownerToken || o.ownerToken,
+              }
+            : o
+        )
       );
+      return buildShortShareUrl(origin, res.code);
     }
 
-    const res = await publishSharedOrder(withCode, shop);
-    const finalCode = res?.code || code;
-    return buildShortShareUrl(origin, finalCode);
+    return buildShortShareUrl(origin, order.shareCode || order.id);
   }
 
   function updateShop(profile: ShopProfile) {

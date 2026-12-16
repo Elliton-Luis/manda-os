@@ -1,13 +1,28 @@
 import { NextResponse } from "next/server";
-import { getSharedOrder, saveSharedOrder } from "@/lib/kv";
+import {
+  checkRateLimit,
+  getClientIp,
+  getSharedOrder,
+  saveSharedOrder,
+  toPublicRecord,
+} from "@/lib/kv";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ code: string }> }
 ) {
   try {
+    const ip = getClientIp(request);
+    const allowed = await checkRateLimit(`get:${ip}`, 60, 60);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: "Muitas requisições. Tente novamente em instantes." },
+        { status: 429 }
+      );
+    }
+
     const { code } = await context.params;
-    if (!code || !/^[a-z0-9_-]{4,16}$/i.test(code)) {
+    if (!code || !/^[a-z0-9_-]{6,16}$/i.test(code)) {
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 
@@ -19,7 +34,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(record);
+    return NextResponse.json(toPublicRecord(record));
   } catch (error) {
     console.error("GET /api/os/[code] error:", error);
     return NextResponse.json(
@@ -34,8 +49,17 @@ export async function PATCH(
   context: { params: Promise<{ code: string }> }
 ) {
   try {
+    const ip = getClientIp(request);
+    const allowed = await checkRateLimit(`patch:${ip}`, 10, 60);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: "Muitas requisições. Tente novamente em instantes." },
+        { status: 429 }
+      );
+    }
+
     const { code } = await context.params;
-    if (!code || !/^[a-z0-9_-]{4,16}$/i.test(code)) {
+    if (!code || !/^[a-z0-9_-]{6,16}$/i.test(code)) {
       return NextResponse.json({ error: "Código inválido." }, { status: 400 });
     }
 
@@ -52,6 +76,13 @@ export async function PATCH(
       );
     }
 
+    if (existing.order.status !== "orcamento") {
+      return NextResponse.json(
+        { error: "Esta ordem não está mais aguardando aprovação." },
+        { status: 409 }
+      );
+    }
+
     const nowIso = new Date().toISOString();
     const updated = {
       ...existing,
@@ -64,7 +95,7 @@ export async function PATCH(
     };
 
     await saveSharedOrder(code, updated);
-    return NextResponse.json(updated);
+    return NextResponse.json(toPublicRecord(updated));
   } catch (error) {
     console.error("PATCH /api/os/[code] error:", error);
     return NextResponse.json(
