@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { ensureSchema, isTursoConfigured } from "@/lib/db";
-import { createSession, hashPassword } from "@/lib/auth";
+import { ensureSchema, getRegistrationEnabled, isTursoConfigured } from "@/lib/db";
+import { hashPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
 import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 
@@ -26,6 +26,17 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Muitas tentativas. Aguarde alguns minutos." },
         { status: 429 }
+      );
+    }
+
+    const registrationEnabled = await getRegistrationEnabled();
+    if (!registrationEnabled) {
+      return NextResponse.json(
+        {
+          error:
+            "A criação de novas contas está fechada no momento. Fale com o suporte para liberar seu acesso.",
+        },
+        { status: 403 }
       );
     }
 
@@ -98,7 +109,7 @@ export async function POST(request: Request) {
     const tx = await db.transaction("write");
     try {
       await tx.execute({
-        sql: "INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+        sql: "INSERT INTO users (id, email, password_hash, approval_status, created_at) VALUES (?, ?, ?, 'pending', ?)",
         args: [userId, email, passwordHash, nowIso],
       });
 
@@ -108,7 +119,7 @@ export async function POST(request: Request) {
             id, user_id, name, tagline, phone, address, document,
             default_warranty_days, terms, technicians_json, plan_status,
             paid_until, next_order_number, updated_at
-          ) VALUES (?, ?, ?, '', '', '', '', 90, ?, ?, 'trial', ?, 1001, ?)
+          ) VALUES (?, ?, ?, '', '', '', '', 90, ?, ?, 'pending', ?, 1001, ?)
         `,
         args: [
           shopId,
@@ -126,23 +137,14 @@ export async function POST(request: Request) {
       throw err;
     }
 
-    await createSession(userId);
-
-    return NextResponse.json({
-      user: { id: userId, email },
-      shop: {
-        id: shopId,
-        name: shopName,
-        tagline: "",
-        phone: "",
-        address: "",
-        document: "",
-        defaultWarrantyDays: 90,
-        terms: "Garantia válida para o serviço executado e peças substituídas.",
-        accentColor: "slate",
-        technicians: initialTechs,
+    return NextResponse.json(
+      {
+        pendingApproval: true,
+        message:
+          "Cadastro enviado! Assim que o administrador aprovar sua conta, você já poderá entrar.",
       },
-    });
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/auth/register error:", error);
     return NextResponse.json(

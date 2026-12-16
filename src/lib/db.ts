@@ -178,6 +178,33 @@ export async function ensureSchema(): Promise<Client> {
       } catch {
         // coluna já existe
       }
+      try {
+        await db.execute(
+          "ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved'"
+        );
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute("ALTER TABLE sessions ADD COLUMN id TEXT");
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute("ALTER TABLE sessions ADD COLUMN ip TEXT");
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute("ALTER TABLE sessions ADD COLUMN user_agent TEXT");
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute("ALTER TABLE sessions ADD COLUMN last_used_at TEXT");
+      } catch {
+        // coluna já existe
+      }
     })().catch((err) => {
       schemaReadyPromise = null;
       throw err;
@@ -222,6 +249,34 @@ export async function setDemoEnabled(enabled: boolean): Promise<void> {
       args: [],
     });
   }
+}
+
+export async function getRegistrationEnabled(): Promise<boolean> {
+  if (!isTursoConfigured()) return true;
+  try {
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: "SELECT value FROM app_settings WHERE key = 'allow_registration' LIMIT 1",
+      args: [],
+    });
+    if (res.rows.length === 0) return false; // Fechado por padrão até o admin liberar
+    return String(res.rows[0].value) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export async function setRegistrationEnabled(enabled: boolean): Promise<void> {
+  const db = await ensureSchema();
+  const nowIso = new Date().toISOString();
+  await db.execute({
+    sql: `
+      INSERT INTO app_settings (key, value, updated_at)
+      VALUES ('allow_registration', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `,
+    args: [enabled ? "1" : "0", nowIso],
+  });
 }
 
 export async function pingTurso(): Promise<{

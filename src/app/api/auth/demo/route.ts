@@ -249,7 +249,10 @@ export async function POST(request: Request) {
       }
     }
 
-    await createSession(userId);
+    await createSession(userId, {
+      ip,
+      userAgent: request.headers.get("user-agent") || undefined,
+    });
 
     return NextResponse.json({
       mode: "cloud",

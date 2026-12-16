@@ -1,19 +1,24 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { ensureSchema, isTursoConfigured, rowToShop } from "@/lib/db";
+import { timingSafeSecretCompare } from "@/lib/kv";
 import { ShopProfile } from "@/types/os";
 
-export const SESSION_COOKIE_NAME = "mandaos_session";
-const SESSION_DAYS = 365;
-const SESSION_MAX_AGE_SECONDS = SESSION_DAYS * 24 * 60 * 60;
-// Renova automaticamente a sessão (sliding session) sempre que passarem 30 dias de uso
-const SLIDING_RENEW_THRESHOLD_MS = (SESSION_DAYS - 30) * 24 * 60 * 60 * 1000;
+export const ACCESS_COOKIE_NAME = "mandaos_access";
+export const REFRESH_COOKIE_NAME = "mandaos_refresh";
+// Cookie legado mantido apenas para migração transparente de sessões já abertas
+export const LEGACY_SESSION_COOKIE_NAME = "mandaos_session";
+
+const ACCESS_TTL_SECONDS = 15 * 60; // 15 minutos
+const REFRESH_DAYS = 90; // 90 dias deslizantes com rotação automática
+const REFRESH_MAX_AGE_SECONDS = REFRESH_DAYS * 24 * 60 * 60;
 
 export interface AuthenticatedContext {
   user: {
     id: string;
     email: string;
     isDemo: boolean;
+    approvalStatus: string;
   };
   shop: ShopProfile & { id: string; planStatus: string };
 }
@@ -38,132 +43,310 @@ function hashSessionToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-export async function createSession(userId: string): Promise<string> {
+function getAccessSigningKey(): Buffer {
+  const seed =
+    process.env.WARRANTY_SIGNING_SECRET ||
+    process.env.DATA_ENCRYPTION_KEY ||
+    process.env.ADMIN_SECRET ||
+    "mandaos-local-dev-access-key";
+  return Buffer.from(
+    crypto.hkdfSync(
+      "sha256",
+      Buffer.from(seed, "utf8"),
+      Buffer.alloc(0),
+      Buffer.from("mandaos:access-token:v1", "utf8"),
+      32
+    )
+  );
+}
+
+function signAccessToken(userId: string, sessionId: string, expMs: number): string {
+  const payload = `acc.${userId}.${sessionId}.${expMs}`;
+  const sig = crypto
+    .createHmac("sha256", getAccessSigningKey())
+    .update(payload)
+    .digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function verifyAccessToken(
+  raw: string
+): { userId: string; sessionId: string; expMs: number } | null {
+  const lastDot = raw.lastIndexOf(".");
+  if (lastDot <= 0) return null;
+  const payload = raw.slice(0, lastDot);
+  const parts = payload.split(".");
+  if (parts.length !== 4 || parts[0] !== "acc") return null;
+
+  const userId = parts[1];
+  const sessionId = parts[2];
+  const expMs = Number(parts[3]);
+  if (!userId || !sessionId || !Number.isFinite(expMs) || expMs <= Date.now()) {
+    return null;
+  }
+
+  const expected = signAccessToken(userId, sessionId, expMs);
+  if (!timingSafeSecretCompare(raw, expected)) return null;
+  return { userId, sessionId, expMs };
+}
+
+export async function createSession(
+  userId: string,
+  meta?: { ip?: string; userAgent?: string }
+): Promise<string> {
   const db = await ensureSchema();
-  const rawToken = crypto.randomBytes(32).toString("base64url");
-  const tokenHash = hashSessionToken(rawToken);
+  const sessionId = crypto.randomUUID();
+  const rawRefresh = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = hashSessionToken(rawRefresh);
   const now = new Date();
-  const expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const nowIso = now.toISOString();
+  const refreshExpires = new Date(
+    now.getTime() + REFRESH_MAX_AGE_SECONDS * 1000
+  );
+  const accessExpMs = now.getTime() + ACCESS_TTL_SECONDS * 1000;
+  const accessToken = signAccessToken(userId, sessionId, accessExpMs);
 
   await db.execute({
-    sql: "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
-    args: [tokenHash, userId, expires.toISOString(), now.toISOString()],
+    sql: `
+      INSERT INTO sessions (id, token_hash, user_id, ip, user_agent, last_used_at, expires_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [
+      sessionId,
+      tokenHash,
+      userId,
+      meta?.ip ? meta.ip.slice(0, 64) : null,
+      meta?.userAgent ? meta.userAgent.slice(0, 180) : null,
+      nowIso,
+      refreshExpires.toISOString(),
+      nowIso,
+    ],
   });
 
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
+  cookieStore.set(ACCESS_COOKIE_NAME, accessToken, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    expires,
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    expires: new Date(accessExpMs),
+    maxAge: ACCESS_TTL_SECONDS,
   });
 
-  return rawToken;
-}
+  cookieStore.set(REFRESH_COOKIE_NAME, rawRefresh, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: refreshExpires,
+    maxAge: REFRESH_MAX_AGE_SECONDS,
+  });
 
-export async function clearSession(): Promise<void> {
-  const cookieStore = await cookies();
-  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-
-  if (rawToken && isTursoConfigured()) {
-    try {
-      const db = await ensureSchema();
-      await db.execute({
-        sql: "DELETE FROM sessions WHERE token_hash = ?",
-        args: [hashSessionToken(rawToken)],
-      });
-    } catch {
-      // ignore cleanup errors
-    }
-  }
-
-  cookieStore.set(SESSION_COOKIE_NAME, "", {
+  // Limpa cookie legado se existir
+  cookieStore.set(LEGACY_SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 0,
   });
+
+  return rawRefresh;
 }
 
+export async function clearSession(): Promise<void> {
+  const cookieStore = await cookies();
+  const rawRefresh =
+    cookieStore.get(REFRESH_COOKIE_NAME)?.value ||
+    cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
+
+  if (rawRefresh && isTursoConfigured()) {
+    try {
+      const db = await ensureSchema();
+      await db.execute({
+        sql: "DELETE FROM sessions WHERE token_hash = ?",
+        args: [hashSessionToken(rawRefresh)],
+      });
+    } catch {
+      // ignore cleanup errors
+    }
+  }
+
+  for (const name of [
+    ACCESS_COOKIE_NAME,
+    REFRESH_COOKIE_NAME,
+    LEGACY_SESSION_COOKIE_NAME,
+  ]) {
+    cookieStore.set(name, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+}
+
+async function buildAuthContext(
+  userId: string,
+  userEmail: string,
+  approvalStatus: string
+): Promise<AuthenticatedContext | null> {
+  const isDemo = userEmail.toLowerCase() === "demo@mandaos.com.br";
+  if (!isDemo && approvalStatus !== "approved") {
+    return null;
+  }
+
+  const db = await ensureSchema();
+  const shopRes = await db.execute({
+    sql: "SELECT * FROM shops WHERE user_id = ? LIMIT 1",
+    args: [userId],
+  });
+
+  if (shopRes.rows.length === 0) return null;
+  const rawShopRow = shopRes.rows[0] as unknown as Record<string, unknown>;
+  const shop = rowToShop(rawShopRow);
+
+  return {
+    user: {
+      id: userId,
+      email: userEmail,
+      isDemo,
+      approvalStatus,
+    },
+    shop: {
+      ...shop,
+      planStatus: String(rawShopRow.plan_status || "trial"),
+    },
+  };
+}
+
+/**
+ * Valida o Access Token (15 min). Quando expirado, usa o Refresh Token (90 dias)
+ * para rotacionar o refresh e emitir um novo Access Token de forma transparente.
+ */
 export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
   if (!isTursoConfigured()) return null;
 
   const cookieStore = await cookies();
-  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!rawToken) return null;
+  const rawAccess = cookieStore.get(ACCESS_COOKIE_NAME)?.value;
 
   try {
     const db = await ensureSchema();
-    const tokenHash = hashSessionToken(rawToken);
     const nowIso = new Date().toISOString();
 
+    // 1) Caminho rápido: Access Token válido (verifica se a sessão não foi revogada no /admin)
+    if (rawAccess) {
+      const verified = verifyAccessToken(rawAccess);
+      if (verified) {
+        const res = await db.execute({
+          sql: `
+            SELECT u.id AS user_id, u.email AS user_email, COALESCE(u.approval_status, 'approved') AS approval_status
+            FROM sessions s
+            INNER JOIN users u ON u.id = s.user_id
+            WHERE s.id = ? AND s.user_id = ? AND s.expires_at > ?
+            LIMIT 1
+          `,
+          args: [verified.sessionId, verified.userId, nowIso],
+        });
+
+        if (res.rows.length > 0) {
+          const row = res.rows[0];
+          return buildAuthContext(
+            String(row.user_id),
+            String(row.user_email),
+            String(row.approval_status)
+          );
+        }
+      }
+    }
+
+    // 2) Renovação automática via Refresh Token (com rotação de token)
+    const rawRefresh =
+      cookieStore.get(REFRESH_COOKIE_NAME)?.value ||
+      cookieStore.get(LEGACY_SESSION_COOKIE_NAME)?.value;
+    if (!rawRefresh) return null;
+
+    const oldHash = hashSessionToken(rawRefresh);
     const sessionRes = await db.execute({
       sql: `
-        SELECT u.id as user_id, u.email as user_email, s.expires_at
+        SELECT s.id AS session_id, u.id AS user_id, u.email AS user_email,
+               COALESCE(u.approval_status, 'approved') AS approval_status
         FROM sessions s
         INNER JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = ? AND s.expires_at > ?
         LIMIT 1
       `,
-      args: [tokenHash, nowIso],
+      args: [oldHash, nowIso],
     });
 
     if (sessionRes.rows.length === 0) return null;
-    const userRow = sessionRes.rows[0];
-    const userId = String(userRow.user_id);
-    const userEmail = String(userRow.user_email);
+    const row = sessionRes.rows[0];
+    const userId = String(row.user_id);
+    const userEmail = String(row.user_email);
+    const approvalStatus = String(row.approval_status);
     const isDemo = userEmail.toLowerCase() === "demo@mandaos.com.br";
 
-    // Sliding session: estende automaticamente por +365 dias para contas reais (usuário nunca precisa logar de novo)
-    if (!isDemo && userRow.expires_at) {
-      const expiresAtMs = new Date(String(userRow.expires_at)).getTime();
-      if (
-        Number.isFinite(expiresAtMs) &&
-        expiresAtMs - Date.now() < SLIDING_RENEW_THRESHOLD_MS
-      ) {
-        const nextExpires = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
-        try {
-          await db.execute({
-            sql: "UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
-            args: [nextExpires.toISOString(), tokenHash],
-          });
-          cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
-            path: "/",
-            expires: nextExpires,
-            maxAge: SESSION_MAX_AGE_SECONDS,
-          });
-        } catch {
-          // Em Server Components read-only o cookie será renovado na próxima chamada de API (/api/auth/me)
-        }
-      }
+    if (!isDemo && approvalStatus !== "approved") {
+      return null;
     }
 
-    const shopRes = await db.execute({
-      sql: "SELECT * FROM shops WHERE user_id = ? LIMIT 1",
-      args: [userId],
-    });
+    const sessionId = row.session_id
+      ? String(row.session_id)
+      : crypto.randomUUID();
+    const newRawRefresh = crypto.randomBytes(32).toString("base64url");
+    const newHash = hashSessionToken(newRawRefresh);
+    const nextRefreshExpires = new Date(
+      Date.now() + REFRESH_MAX_AGE_SECONDS * 1000
+    );
+    const nextAccessExpMs = Date.now() + ACCESS_TTL_SECONDS * 1000;
+    const nextAccessToken = signAccessToken(userId, sessionId, nextAccessExpMs);
 
-    if (shopRes.rows.length === 0) return null;
-    const rawShopRow = shopRes.rows[0] as unknown as Record<string, unknown>;
-    const shop = rowToShop(rawShopRow);
+    // Rotaciona o refresh token no banco e emite novos cookies HttpOnly
+    try {
+      cookieStore.set(ACCESS_COOKIE_NAME, nextAccessToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        expires: new Date(nextAccessExpMs),
+        maxAge: ACCESS_TTL_SECONDS,
+      });
+      cookieStore.set(REFRESH_COOKIE_NAME, newRawRefresh, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        expires: nextRefreshExpires,
+        maxAge: REFRESH_MAX_AGE_SECONDS,
+      });
+      cookieStore.set(LEGACY_SESSION_COOKIE_NAME, "", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 0,
+      });
 
-    return {
-      user: {
-        id: userId,
-        email: userEmail,
-        isDemo,
-      },
-      shop: {
-        ...shop,
-        planStatus: String(rawShopRow.plan_status || "trial"),
-      },
-    };
+      await db.execute({
+        sql: `
+          UPDATE sessions
+          SET id = ?, token_hash = ?, last_used_at = ?, expires_at = ?
+          WHERE token_hash = ?
+        `,
+        args: [
+          sessionId,
+          newHash,
+          nowIso,
+          nextRefreshExpires.toISOString(),
+          oldHash,
+        ],
+      });
+    } catch {
+      // Se executado em contexto onde cookies são read-only, mantém o token atual sem rotacionar no banco
+    }
+
+    return buildAuthContext(userId, userEmail, approvalStatus);
   } catch {
     return null;
   }

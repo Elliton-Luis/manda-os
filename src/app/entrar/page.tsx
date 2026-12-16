@@ -19,11 +19,13 @@ export default function EntrarPage() {
   const [shopName, setShopName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setNotice("");
     setSubmitting(true);
 
     try {
@@ -43,6 +45,8 @@ export default function EntrarPage() {
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         redirectTo?: string;
+        pendingApproval?: boolean;
+        message?: string;
       };
       if (!res.ok) {
         setError(data.error || "Não foi possível continuar.");
@@ -51,6 +55,16 @@ export default function EntrarPage() {
 
       if (data.redirectTo === "/admin") {
         window.location.assign("/admin");
+        return;
+      }
+
+      if (data.pendingApproval) {
+        setNotice(
+          data.message ||
+            "Cadastro enviado! Aguarde a aprovação do administrador para entrar."
+        );
+        setPassword("");
+        setMode("login");
         return;
       }
 
@@ -176,6 +190,12 @@ export default function EntrarPage() {
                 className="glass-input mt-1 w-full rounded-lg px-3.5 py-2.5 text-sm"
               />
             </div>
+
+            {notice && (
+              <p className="rounded-lg bg-[#e2f1e8]/90 px-3 py-2 text-xs font-medium text-[#285e40]">
+                {notice}
+              </p>
+            )}
 
             {error && (
               <p className="rounded-lg bg-[#f5e6e8]/90 px-3 py-2 text-xs font-medium text-[#7d434a]">

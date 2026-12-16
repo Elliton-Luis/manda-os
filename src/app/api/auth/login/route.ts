@@ -94,7 +94,7 @@ export async function POST(request: Request) {
 
     const db = await ensureSchema();
     const res = await db.execute({
-      sql: "SELECT id, email, password_hash FROM users WHERE email = ? LIMIT 1",
+      sql: "SELECT id, email, password_hash, COALESCE(approval_status, 'approved') AS approval_status FROM users WHERE email = ? LIMIT 1",
       args: [email],
     });
 
@@ -115,8 +115,28 @@ export async function POST(request: Request) {
       );
     }
 
+    const approvalStatus = String(row.approval_status || "approved");
+    if (approvalStatus === "pending") {
+      return NextResponse.json(
+        {
+          error:
+            "Sua conta está aguardando aprovação do administrador. Tente novamente assim que for liberada.",
+        },
+        { status: 403 }
+      );
+    }
+    if (approvalStatus === "rejected") {
+      return NextResponse.json(
+        { error: "Seu cadastro não foi aprovado. Fale com o suporte." },
+        { status: 403 }
+      );
+    }
+
     const userId = String(row.id);
-    await createSession(userId);
+    await createSession(userId, {
+      ip,
+      userAgent: request.headers.get("user-agent") || undefined,
+    });
 
     const shopRes = await db.execute({
       sql: "SELECT * FROM shops WHERE user_id = ? LIMIT 1",

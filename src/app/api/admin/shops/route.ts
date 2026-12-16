@@ -5,10 +5,12 @@ import {
   ensureSchema,
   getDemoEnabled,
   getRecentAdminAuditLogs,
+  getRegistrationEnabled,
   isTursoConfigured,
   logAdminAudit,
   pingTurso,
   setDemoEnabled,
+  setRegistrationEnabled,
 } from "@/lib/db";
 import { deleteSharedOrder, getClientIp, pingRedis } from "@/lib/kv";
 import { getR2Status } from "@/lib/r2";
@@ -21,6 +23,11 @@ const VALID_ADMIN_ACTIONS = new Set([
   "activate",
   "toggle_demo",
   "delete_demo",
+  "toggle_registration",
+  "approve_user",
+  "reject_user",
+  "revoke_session",
+  "revoke_user_sessions",
 ]);
 
 export async function GET() {
@@ -30,12 +37,14 @@ export async function GET() {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  const [redis, turso, demoEnabled, auditLogs] = await Promise.all([
-    pingRedis(),
-    pingTurso(),
-    getDemoEnabled(),
-    getRecentAdminAuditLogs(25),
-  ]);
+  const [redis, turso, demoEnabled, registrationEnabled, auditLogs] =
+    await Promise.all([
+      pingRedis(),
+      pingTurso(),
+      getDemoEnabled(),
+      getRegistrationEnabled(),
+      getRecentAdminAuditLogs(30),
+    ]);
   const r2 = getR2Status();
   const totpEnabled = isTotpConfigured();
 
@@ -47,39 +56,82 @@ export async function GET() {
         r2: r2.configured,
       },
       demoEnabled,
+      registrationEnabled,
       totpEnabled,
       auditLogs,
       shops: [],
+      sessions: [],
     });
   }
 
   try {
     const db = await ensureSchema();
-    const res = await db.execute(`
-      SELECT
-        s.id,
-        s.name,
-        s.plan_status,
-        s.paid_until,
-        s.renewals_count,
-        u.email AS owner_email,
-        u.created_at,
-        (SELECT COUNT(*) FROM service_orders o WHERE o.shop_id = s.id) AS orders_count
-      FROM shops s
-      INNER JOIN users u ON u.id = s.user_id
-      ORDER BY u.created_at DESC
-      LIMIT 200
-    `);
+    const nowIso = new Date().toISOString();
 
-    const shops = res.rows.map((r) => ({
+    const [shopsRes, sessionsRes] = await Promise.all([
+      db.execute(`
+        SELECT
+          s.id,
+          s.user_id,
+          s.name,
+          s.plan_status,
+          s.paid_until,
+          s.renewals_count,
+          u.email AS owner_email,
+          COALESCE(u.approval_status, 'approved') AS approval_status,
+          u.created_at,
+          (SELECT COUNT(*) FROM service_orders o WHERE o.shop_id = s.id) AS orders_count
+        FROM shops s
+        INNER JOIN users u ON u.id = s.user_id
+        ORDER BY u.created_at DESC
+        LIMIT 200
+      `),
+      db.execute({
+        sql: `
+          SELECT
+            COALESCE(se.id, SUBSTR(se.token_hash, 1, 16)) AS session_key,
+            se.user_id,
+            u.email AS user_email,
+            sh.name AS shop_name,
+            se.ip,
+            se.user_agent,
+            se.last_used_at,
+            se.created_at,
+            se.expires_at
+          FROM sessions se
+          INNER JOIN users u ON u.id = se.user_id
+          LEFT JOIN shops sh ON sh.user_id = u.id
+          WHERE se.expires_at > ?
+          ORDER BY COALESCE(se.last_used_at, se.created_at) DESC
+          LIMIT 200
+        `,
+        args: [nowIso],
+      }),
+    ]);
+
+    const shops = shopsRes.rows.map((r) => ({
       id: String(r.id),
+      userId: String(r.user_id),
       name: String(r.name),
       ownerEmail: String(r.owner_email),
+      approvalStatus: String(r.approval_status || "approved"),
       planStatus: String(r.plan_status || "trial"),
       paidUntil: r.paid_until ? String(r.paid_until) : null,
       renewalsCount: Number(r.renewals_count ?? 0),
       ordersCount: Number(r.orders_count ?? 0),
       createdAt: String(r.created_at),
+    }));
+
+    const sessions = sessionsRes.rows.map((r) => ({
+      sessionKey: String(r.session_key),
+      userId: String(r.user_id),
+      userEmail: String(r.user_email),
+      shopName: r.shop_name ? String(r.shop_name) : "—",
+      ip: r.ip ? String(r.ip) : null,
+      userAgent: r.user_agent ? String(r.user_agent) : null,
+      lastUsedAt: r.last_used_at ? String(r.last_used_at) : null,
+      createdAt: String(r.created_at),
+      expiresAt: String(r.expires_at),
     }));
 
     return NextResponse.json({
@@ -89,14 +141,16 @@ export async function GET() {
         r2: r2.configured,
       },
       demoEnabled,
+      registrationEnabled,
       totpEnabled,
       auditLogs,
       shops,
+      sessions,
     });
   } catch (error) {
     console.error("GET /api/admin/shops error:", error);
     return NextResponse.json(
-      { error: "Erro ao listar lojas." },
+      { error: "Erro ao listar dados administrativos." },
       { status: 500 }
     );
   }
@@ -123,6 +177,8 @@ export async function PATCH(request: Request) {
   try {
     const parsed = await readJsonWithLimit<{
       shopId?: string;
+      userId?: string;
+      sessionKey?: string;
       action?: string;
       enabled?: boolean;
     }>(request, 16 * 1024);
@@ -144,6 +200,22 @@ export async function PATCH(request: Request) {
         detail: body.enabled ? "Conta demo ativada" : "Conta demo desativada",
       });
       return NextResponse.json({ ok: true, demoEnabled: Boolean(body.enabled) });
+    }
+
+    if (body.action === "toggle_registration") {
+      await setRegistrationEnabled(Boolean(body.enabled));
+      await logAdminAudit({
+        action: "toggle_registration",
+        status: "ok",
+        ip,
+        detail: body.enabled
+          ? "Criação de novas contas liberada"
+          : "Criação de novas contas fechada",
+      });
+      return NextResponse.json({
+        ok: true,
+        registrationEnabled: Boolean(body.enabled),
+      });
     }
 
     // Exclusão travada no servidor EXCLUSIVAMENTE para a conta demo@mandaos.com.br
@@ -204,6 +276,86 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    const db = await ensureSchema();
+    const nowIso = new Date().toISOString();
+
+    if (body.action === "revoke_session") {
+      const sessionKey =
+        typeof body.sessionKey === "string" ? body.sessionKey.trim() : "";
+      if (!sessionKey) {
+        return NextResponse.json({ error: "Sessão inválida." }, { status: 400 });
+      }
+      await db.execute({
+        sql: "DELETE FROM sessions WHERE id = ? OR SUBSTR(token_hash, 1, 16) = ?",
+        args: [sessionKey, sessionKey],
+      });
+      await logAdminAudit({
+        action: "revoke_session",
+        status: "ok",
+        ip,
+        detail: `Sessão ${sessionKey.slice(0, 8)} encerrada`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.action === "revoke_user_sessions") {
+      const userId = typeof body.userId === "string" ? body.userId.trim() : "";
+      if (!userId) {
+        return NextResponse.json({ error: "Usuário inválido." }, { status: 400 });
+      }
+      await db.execute({
+        sql: "DELETE FROM sessions WHERE user_id = ?",
+        args: [userId],
+      });
+      await logAdminAudit({
+        action: "revoke_user_sessions",
+        status: "ok",
+        ip,
+        detail: `Todas as sessões do usuário ${userId.slice(0, 8)} encerradas`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body.action === "approve_user" || body.action === "reject_user") {
+      const userId = typeof body.userId === "string" ? body.userId.trim() : "";
+      if (!userId) {
+        return NextResponse.json({ error: "Usuário inválido." }, { status: 400 });
+      }
+      const nextStatus =
+        body.action === "approve_user" ? "approved" : "rejected";
+      await db.execute({
+        sql: "UPDATE users SET approval_status = ? WHERE id = ?",
+        args: [nextStatus, userId],
+      });
+      if (body.action === "approve_user") {
+        await db.execute({
+          sql: `
+            UPDATE shops
+            SET plan_status = CASE WHEN plan_status = 'pending' THEN 'trial' ELSE plan_status END,
+                updated_at = ?
+            WHERE user_id = ?
+          `,
+          args: [nowIso, userId],
+        });
+      } else {
+        await db.execute({
+          sql: "UPDATE shops SET plan_status = 'paused', updated_at = ? WHERE user_id = ?",
+          args: [nowIso, userId],
+        });
+        await db.execute({
+          sql: "DELETE FROM sessions WHERE user_id = ?",
+          args: [userId],
+        });
+      }
+      await logAdminAudit({
+        action: body.action,
+        status: "ok",
+        ip,
+        detail: `Usuário ${userId.slice(0, 8)} -> ${nextStatus}`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     const shopId = typeof body.shopId === "string" ? body.shopId.trim() : "";
     const action = body.action;
 
@@ -211,7 +363,6 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
     }
 
-    const db = await ensureSchema();
     const current = await db.execute({
       sql: "SELECT plan_status, paid_until FROM shops WHERE id = ? LIMIT 1",
       args: [shopId],
@@ -225,14 +376,15 @@ export async function PATCH(request: Request) {
     }
 
     const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
 
     if (action === "add_30d") {
       const existingUntil = current.rows[0].paid_until
         ? new Date(String(current.rows[0].paid_until)).getTime()
         : 0;
       const baseMs = existingUntil > nowMs ? existingUntil : nowMs;
-      const nextUntil = new Date(baseMs + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const nextUntil = new Date(
+        baseMs + 30 * 24 * 60 * 60 * 1000
+      ).toISOString();
 
       await db.execute({
         sql: `
