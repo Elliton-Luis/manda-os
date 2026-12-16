@@ -4,10 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  HelpCircle,
   RotateCcw,
   Send,
-  Sparkles,
   X,
 } from "lucide-react";
 import {
@@ -52,6 +50,55 @@ function renderFormattedText(text: string) {
       </p>
     );
   });
+}
+
+function MiniBotIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      {/* Antena */}
+      <path
+        d="M16 5.5V9"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <circle cx="16" cy="4.5" r="1.6" fill="currentColor" />
+      {/* Cabeça arredondada */}
+      <rect
+        x="6"
+        y="9.5"
+        width="20"
+        height="16"
+        rx="5"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      {/* Orelhinhas laterais */}
+      <path
+        d="M4 15.5V19.5M28 15.5V19.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Olhos com piscadinha suave */}
+      <g className="bot-eyes">
+        <circle cx="12.5" cy="16.5" r="1.6" fill="currentColor" />
+        <circle cx="19.5" cy="16.5" r="1.6" fill="currentColor" />
+      </g>
+      {/* Sorriso mínimo */}
+      <path
+        d="M13 21C14 22 18 22 19 21"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 function createInitialMessage(): ChatMessage {
@@ -136,12 +183,12 @@ export function HelpAssistant() {
   return (
     <div className="no-print fixed bottom-5 right-5 z-40">
       {open ? (
-        <div className="glass-card flex h-[470px] w-[calc(100vw-2.5rem)] max-w-[360px] flex-col overflow-hidden rounded-xl shadow-2xl">
+        <div className="animate-assistant-enter glass-card flex h-[470px] w-[calc(100vw-2.5rem)] max-w-[360px] flex-col overflow-hidden rounded-xl shadow-2xl">
           {/* Cabeçalho do assistente */}
           <div className="flex items-center justify-between gap-2 bg-[#201d1e] px-4 py-3 text-[#f4f7fc]">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#f4f7fc]/15">
-                <Sparkles className="h-3.5 w-3.5" />
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f4f7fc]/12 text-[#f4f7fc]">
+                <MiniBotIcon className="h-5 w-5" />
               </div>
               <div>
                 <p className="text-xs font-semibold leading-none">
@@ -184,7 +231,10 @@ export function HelpAssistant() {
               const isLast = idx === messages.length - 1;
               if (msg.sender === "user") {
                 return (
-                  <div key={msg.id} className="flex justify-end">
+                  <div
+                    key={msg.id}
+                    className="animate-msg-enter flex justify-end"
+                  >
                     <div className="max-w-[82%] rounded-xl rounded-br-sm bg-[#201d1e] px-3 py-2 text-xs text-[#f4f7fc]">
                       {msg.text}
                     </div>
@@ -193,7 +243,7 @@ export function HelpAssistant() {
               }
 
               return (
-                <div key={msg.id} className="space-y-2">
+                <div key={msg.id} className="animate-msg-enter space-y-2">
                   <div className="max-w-[92%] rounded-xl rounded-bl-sm border border-[#1b191a]/[0.07] bg-[#f8fbff]/90 px-3.5 py-2.5 text-xs leading-relaxed text-[#282526]">
                     {renderFormattedText(msg.text)}
 
@@ -228,7 +278,7 @@ export function HelpAssistant() {
             })}
 
             {typing && (
-              <div className="flex items-center gap-2">
+              <div className="animate-msg-enter flex items-center gap-2">
                 <div className="inline-flex items-center gap-1.5 rounded-xl rounded-bl-sm border border-[#1b191a]/[0.07] bg-[#f8fbff]/90 px-3.5 py-2 text-xs text-[#5c5758]">
                   <span>Digitando</span>
                   <span className="inline-flex gap-0.5">
@@ -265,15 +315,17 @@ export function HelpAssistant() {
           </form>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Abrir assistente de ajuda"
-          className="btn-ink inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-lg"
-        >
-          <HelpCircle className="h-4 w-4" />
-          <span>Ajuda</span>
-        </button>
+        <div className="animate-float-gentle">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Abrir assistente de ajuda"
+            className="btn-ink group inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-lg"
+          >
+            <MiniBotIcon className="h-5 w-5 transition-transform duration-400 group-hover:scale-110" />
+            <span>Ajuda</span>
+          </button>
+        </div>
       )}
     </div>
   );

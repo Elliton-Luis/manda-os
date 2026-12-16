@@ -59,10 +59,10 @@ body {
     0 6px 24px -10px rgba(27, 25, 26, 0.07),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 200ms ease,
-    border-color 200ms ease;
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 400ms ease,
+    border-color 400ms ease;
 }
 
 .glass-interactive {
@@ -87,7 +87,10 @@ body {
   background: rgba(246, 249, 254, 0.78);
   border: 1px solid rgba(27, 25, 26, 0.1);
   color: var(--ink);
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-input::placeholder {
@@ -108,9 +111,9 @@ body {
     0 8px 20px -8px rgba(32, 29, 30, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition:
-    background-color 180ms ease,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-ink:hover {
@@ -133,10 +136,10 @@ body {
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 2px 8px -4px rgba(27, 25, 26, 0.05);
   transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-glass:hover {
@@ -148,6 +151,71 @@ body {
 
 .btn-glass:active {
   transform: translateY(0) scale(0.98);
+}
+
+@keyframes float-gentle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes assistant-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes msg-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.15);
+  }
+}
+
+.animate-float-gentle {
+  animation: float-gentle 3.2s ease-in-out infinite;
+}
+
+.animate-float-gentle:hover {
+  animation-play-state: paused;
+}
+
+.animate-assistant-enter {
+  animation: assistant-enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-msg-enter {
+  animation: msg-enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-blink 4.5s ease-in-out infinite;
 }
 
 @media print {
