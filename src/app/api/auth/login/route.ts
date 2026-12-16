@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
-import { ensureSchema, isTursoConfigured, rowToShop } from "@/lib/db";
+import { ensureSchema, isTursoConfigured, logAdminAudit, rowToShop } from "@/lib/db";
 import { createSession, hashPassword, verifyPassword } from "@/lib/auth";
+import {
+  createAdminGateCookie,
+  isAdminEntryGateConfigured,
+  isAllowedAdminEmail,
+  verifyAdminEntryToken,
+  verifyAdminPassword,
+} from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp, hashToken } from "@/lib/kv";
 import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 
@@ -66,6 +73,23 @@ export async function POST(request: Request) {
         { error: "Muitas tentativas nesta conta. Aguarde 5 minutos." },
         { status: 429 }
       );
+    }
+
+    // Porta discreta para abrir /admin a partir do PWA no celular (não faz bypass de Google Auth / 2FA)
+    if (isAllowedAdminEmail(email)) {
+      const gateMatches = isAdminEntryGateConfigured()
+        ? verifyAdminEntryToken(password)
+        : verifyAdminPassword(password);
+      if (gateMatches) {
+        await createAdminGateCookie();
+        await logAdminAudit({
+          action: "admin_gate_unlock",
+          status: "ok",
+          ip,
+          detail: "Redirecionado para /admin via tela /entrar (PWA)",
+        });
+        return NextResponse.json({ ok: true, redirectTo: "/admin" });
+      }
     }
 
     const db = await ensureSchema();

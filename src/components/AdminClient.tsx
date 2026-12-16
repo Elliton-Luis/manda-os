@@ -59,6 +59,7 @@ interface AdminClientProps {
 }
 
 const ACTION_LABELS: Record<string, string> = {
+  admin_gate_unlock: "Acesso /admin (PWA)",
   google_login: "Login Google",
   secret_login: "Login chave",
   totp_login: "2FA TOTP",

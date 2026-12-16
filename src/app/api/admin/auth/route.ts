@@ -5,7 +5,7 @@ import {
   createAdminPendingCookie,
   isAdminAuthenticated,
   isSecretFallbackAllowed,
-  verifyAdminEntryToken,
+  verifyAdminEntryAccess,
   verifyAdminPassword,
 } from "@/lib/admin-auth";
 import { logAdminAudit } from "@/lib/db";
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 
     const entryKey =
       typeof parsed.data?.entryKey === "string" ? parsed.data.entryKey : "";
-    if (!verifyAdminEntryToken(entryKey)) {
+    if (!(await verifyAdminEntryAccess(entryKey))) {
       await logAdminAudit({
         action: "secret_login",
         status: "denied",

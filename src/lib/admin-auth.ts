@@ -6,6 +6,7 @@ import { ensureSchema, isTursoConfigured } from "@/lib/db";
 export const ADMIN_COOKIE_NAME = "mandaos_admin";
 export const ADMIN_PENDING_COOKIE_NAME = "mandaos_admin_pending";
 export const ADMIN_OAUTH_COOKIE_NAME = "mandaos_admin_oauth";
+export const ADMIN_GATE_COOKIE_NAME = "mandaos_admin_gate";
 
 const ADMIN_SESSION_HOURS = 2;
 const SHORT_CHALLENGE_MS = 5 * 60 * 1000; // 5 minutos para OAuth PKCE e etapa TOTP
@@ -52,6 +53,41 @@ export function verifyAdminEntryToken(provided?: string | null): boolean {
   if (!expected) return true;
   if (!provided) return false;
   return timingSafeSecretCompare(provided.trim(), expected);
+}
+
+export async function createAdminGateCookie(): Promise<void> {
+  if (!getSigningSeed()) return;
+  const expMs = Date.now() + SHORT_CHALLENGE_MS;
+  const value = signToken("mandaos:admin-gate:v1", `gate.${expMs}`);
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_GATE_COOKIE_NAME, value, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: new Date(expMs),
+  });
+}
+
+export async function hasValidAdminGateCookie(): Promise<boolean> {
+  if (!getSigningSeed()) return false;
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(ADMIN_GATE_COOKIE_NAME)?.value;
+  if (!raw) return false;
+  const payload = verifySignedToken("mandaos:admin-gate:v1", raw);
+  if (!payload) return false;
+  const parts = payload.split(".");
+  if (parts.length !== 2 || parts[0] !== "gate") return false;
+  const expMs = Number(parts[1]);
+  return Number.isFinite(expMs) && expMs > Date.now();
+}
+
+export async function verifyAdminEntryAccess(
+  provided?: string | null
+): Promise<boolean> {
+  if (!isAdminEntryGateConfigured()) return true;
+  if (verifyAdminEntryToken(provided)) return true;
+  return hasValidAdminGateCookie();
 }
 
 export function isAllowedAdminEmail(email: string): boolean {
@@ -170,6 +206,13 @@ export async function clearAdminCookie(revokeGlobal = false): Promise<void> {
     path: "/",
     maxAge: 0,
   });
+  cookieStore.set(ADMIN_GATE_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
 export async function isAdminAuthenticated(): Promise<boolean> {
@@ -248,6 +291,13 @@ export async function getValidAdminPendingSubject(): Promise<string | null> {
 export async function clearAdminPendingCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(ADMIN_PENDING_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+  cookieStore.set(ADMIN_GATE_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

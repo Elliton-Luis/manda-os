@@ -7,7 +7,7 @@ import {
   isAdminEntryGateConfigured,
   isGoogleAdminConfigured,
   isSecretFallbackAllowed,
-  verifyAdminEntryToken,
+  verifyAdminEntryAccess,
 } from "@/lib/admin-auth";
 import { isTotpConfigured } from "@/lib/totp";
 import { AdminClient } from "@/components/AdminClient";
@@ -24,12 +24,12 @@ async function AdminGate({
   const pendingSubject = authed ? null : await getValidAdminPendingSubject();
   const entryKey = typeof params.k === "string" ? params.k : "";
 
-  // Camada stealth: se ADMIN_ENTRY_TOKEN estiver configurado, visitantes sem sessão/etapa 2FA e sem ?k= veem 404 real
+  // Camada stealth: se ADMIN_ENTRY_TOKEN estiver configurado, visitantes sem sessão/etapa 2FA e sem token/gate veem 404 real
   if (
     !authed &&
     !pendingSubject &&
     isAdminEntryGateConfigured() &&
-    !verifyAdminEntryToken(entryKey)
+    !(await verifyAdminEntryAccess(entryKey))
   ) {
     notFound();
   }

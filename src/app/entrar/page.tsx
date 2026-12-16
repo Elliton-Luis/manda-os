@@ -40,9 +40,17 @@ export default function EntrarPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        redirectTo?: string;
+      };
       if (!res.ok) {
         setError(data.error || "Não foi possível continuar.");
+        return;
+      }
+
+      if (data.redirectTo === "/admin") {
+        router.push("/admin");
         return;
       }
 

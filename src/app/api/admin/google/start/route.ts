@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import {
   isGoogleAdminConfigured,
   setAdminOAuthCookie,
-  verifyAdminEntryToken,
+  verifyAdminEntryAccess,
 } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
 import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
   const entryKey =
     typeof parsed.data?.entryKey === "string" ? parsed.data.entryKey : "";
-  if (!verifyAdminEntryToken(entryKey)) {
+  if (!(await verifyAdminEntryAccess(entryKey))) {
     return NextResponse.json({ error: "Acesso negado." }, { status: 404 });
   }
 
