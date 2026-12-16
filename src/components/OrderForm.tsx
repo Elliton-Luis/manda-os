@@ -142,7 +142,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       )
     ) {
       deleteOrder(existingOrder.id);
-      router.push("/");
+      router.push("/app");
     }
   }
 
@@ -150,7 +150,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="flex items-center justify-between">
         <Link
-          href={existingOrder ? `/os/${existingOrder.id}` : "/"}
+          href={existingOrder ? `/os/${existingOrder.id}` : "/app"}
           className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -511,7 +511,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
 
       <div className="flex items-center justify-end gap-2.5 pt-2 pb-10">
         <Link
-          href={existingOrder ? `/os/${existingOrder.id}` : "/"}
+          href={existingOrder ? `/os/${existingOrder.id}` : "/app"}
           className="btn-glass rounded-lg px-5 py-2.5 text-sm font-medium"
         >
           Cancelar

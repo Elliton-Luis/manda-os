@@ -26,7 +26,7 @@ function EditarOSContent({ params }: { params: Promise<{ id: string }> }) {
           Ordem de serviço não encontrada
         </p>
         <Link
-          href="/"
+          href="/app"
           className="btn-ink mt-4 inline-block rounded-lg px-4 py-2 text-xs font-semibold"
         >
           Voltar

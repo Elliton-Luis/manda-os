@@ -206,7 +206,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             </span>
           ) : (
             <Link
-              href="/"
+              href="/app"
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
             >
               <ArrowLeft className="h-4 w-4" />

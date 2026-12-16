@@ -50,7 +50,7 @@ export default function ConfiguracoesPage() {
       )
     ) {
       resetDemoData();
-      window.location.href = "/";
+      window.location.href = "/app";
     }
   }
 
@@ -60,7 +60,7 @@ export default function ConfiguracoesPage() {
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-6 sm:px-6">
         <Link
-          href="/"
+          href="/app"
           className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
