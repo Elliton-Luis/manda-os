@@ -70,32 +70,77 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
   const localOrder = getOrderById(id);
 
-  // Carrega da API quando não existe localmente (acesso externo)
+  // Carrega da API quando não existe localmente (acesso externo) + atualização automática inteligente
   useEffect(() => {
     if (!hydrated) return;
 
     if (!localOrder) {
       let active = true;
       setLoadingRemote(true);
-      fetchSharedOrder(id)
-        .then((record) => {
-          if (active) setRemoteRecord(record);
-        })
-        .finally(() => {
-          if (active) setLoadingRemote(false);
+
+      const load = async (initial = false) => {
+        try {
+          const record = await fetchSharedOrder(id);
+          if (active && record) {
+            setRemoteRecord(record);
+          }
+        } finally {
+          if (active && initial) setLoadingRemote(false);
+        }
+      };
+
+      void load(true);
+
+      // Atualiza automaticamente a cada 15s enquanto a aba estiver visível e a OS não estiver finalizada
+      const interval = window.setInterval(() => {
+        if (document.visibilityState !== "visible") return;
+        setRemoteRecord((current) => {
+          const st = current?.order.status;
+          if (st !== "entregue" && st !== "cancelada") {
+            void load(false);
+          }
+          return current;
         });
+      }, 15000);
+
+      // Atualiza na hora quando o cliente volta para a aba ou desbloqueia o celular
+      const handleVisible = () => {
+        if (document.visibilityState === "visible") {
+          void load(false);
+        }
+      };
+
+      document.addEventListener("visibilitychange", handleVisible);
+      window.addEventListener("focus", handleVisible);
+
       return () => {
         active = false;
+        window.clearInterval(interval);
+        document.removeEventListener("visibilitychange", handleVisible);
+        window.removeEventListener("focus", handleVisible);
       };
     }
 
-    // Se o lojista abrir a OS localmente e o cliente já tiver aprovado via link, sincroniza
+    // Se o lojista abrir a OS localmente em orçamento, sincroniza se o cliente aprovar pelo link
     if (localOrder.shareCode && localOrder.status === "orcamento") {
-      void fetchSharedOrder(localOrder.shareCode).then((record) => {
-        if (record?.order.status === "aprovada") {
-          updateOrderStatus(localOrder.id, "aprovada");
-        }
-      });
+      const shareCode = localOrder.shareCode;
+      const checkApproval = () => {
+        if (document.visibilityState !== "visible") return;
+        void fetchSharedOrder(shareCode).then((record) => {
+          if (record?.order.status === "aprovada") {
+            void updateOrderStatus(localOrder.id, "aprovada");
+          }
+        });
+      };
+
+      checkApproval();
+      const interval = window.setInterval(checkApproval, 20000);
+      document.addEventListener("visibilitychange", checkApproval);
+
+      return () => {
+        window.clearInterval(interval);
+        document.removeEventListener("visibilitychange", checkApproval);
+      };
     }
   }, [hydrated, id, localOrder, updateOrderStatus]);
 
@@ -416,6 +461,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </span>
                 )}
               </div>
+
+              {isExternalView &&
+                order.status !== "entregue" &&
+                order.status !== "cancelada" && (
+                  <p className="no-print mt-2 inline-flex items-center gap-1.5 text-[11px] text-[#858081]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#469168] animate-pulse" />
+                    Atualiza automaticamente
+                  </p>
+                )}
 
               {order.status !== "cancelada" && (
                 <div className="mt-4 grid grid-cols-5 gap-1.5">
