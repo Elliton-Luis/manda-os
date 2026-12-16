@@ -136,6 +136,18 @@ export async function ensureSchema(): Promise<Client> {
         );
 
         CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS auth_email_tokens (
+          token_hash TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          purpose TEXT NOT NULL DEFAULT 'magic_reset',
+          expires_at TEXT NOT NULL,
+          used_at TEXT,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_email_tokens_user ON auth_email_tokens(user_id);
       `);
 
       // Migração idempotente para bancos já criados

@@ -177,9 +177,19 @@ export default function EntrarPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#5c5758]">
-                Senha *
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[#5c5758]">
+                  Senha *
+                </label>
+                {mode === "login" && (
+                  <Link
+                    href="/esqueci-senha"
+                    className="text-[11px] font-medium text-[#5c5758] transition hover:text-[#1b191a] hover:underline"
+                  >
+                    Esqueci minha senha
+                  </Link>
+                )}
+              </div>
               <input
                 type="password"
                 required
