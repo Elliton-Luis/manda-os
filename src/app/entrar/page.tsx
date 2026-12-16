@@ -50,7 +50,7 @@ export default function EntrarPage() {
       }
 
       if (data.redirectTo === "/admin") {
-        router.push("/admin");
+        window.location.assign("/admin");
         return;
       }
 
@@ -169,7 +169,7 @@ export default function EntrarPage() {
                 type="password"
                 required
                 minLength={6}
-                maxLength={100}
+                maxLength={256}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mínimo 6 caracteres"

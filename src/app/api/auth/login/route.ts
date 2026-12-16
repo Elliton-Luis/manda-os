@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
 
-    if (!email || email.length > 254 || !password || password.length > 100) {
+    if (!email || email.length > 254 || !password || password.length > 256) {
       return NextResponse.json(
         { error: "E-mail ou senha inválidos." },
         { status: 400 }
