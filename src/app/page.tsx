@@ -242,7 +242,9 @@ export default function DashboardPage() {
                         {formatCurrency(total)}
                       </p>
                       {order.paid && (
-                        <p className="text-[11px] text-[#858081]">Pago</p>
+                        <p className="text-[11px] font-medium text-[#3a7353]">
+                          Pago
+                        </p>
                       )}
                     </Link>
 

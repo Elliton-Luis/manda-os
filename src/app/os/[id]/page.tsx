@@ -272,7 +272,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </span>
 
                   {order.paid && (
-                    <span className="rounded-md bg-[#1b191a]/[0.06] px-2.5 py-1 text-xs font-medium text-[#454142]">
+                    <span className="rounded-md bg-[#e2f1e8]/80 px-2.5 py-1 text-xs font-medium text-[#2d6244] ring-1 ring-[#9dcbb0]/45">
                       Pago
                       {order.paymentMethod ? ` · ${order.paymentMethod}` : ""}
                     </span>
