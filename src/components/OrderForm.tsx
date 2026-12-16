@@ -143,7 +143,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       <div className="flex items-center justify-between">
         <Link
           href={existingOrder ? `/os/${existingOrder.id}` : "/"}
-          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Voltar
@@ -153,7 +153,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           <button
             type="button"
             onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819]"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.06] hover:text-[#1b191a]"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Excluir
@@ -161,7 +161,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         )}
       </div>
 
-      <h1 className="px-1 text-2xl font-semibold tracking-tight text-[#1e1819]">
+      <h1 className="px-1 text-2xl font-semibold tracking-tight text-[#1b191a]">
         {existingOrder
           ? `Editar OS #${String(existingOrder.number).padStart(4, "0")}`
           : "Nova ordem"}
@@ -171,7 +171,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       <section className="glass-card space-y-5 rounded-xl p-5 sm:p-6">
         <div className="grid gap-3.5 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-[#625658]">
+            <label className="block text-xs font-medium text-[#5c5758]">
               Cliente *
             </label>
             <input
@@ -184,7 +184,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#625658]">
+            <label className="block text-xs font-medium text-[#5c5758]">
               WhatsApp
             </label>
             <input
@@ -197,9 +197,9 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           </div>
         </div>
 
-        <div className="space-y-3.5 border-t border-[#1e1819]/[0.06] pt-5">
+        <div className="space-y-3.5 border-t border-[#1b191a]/[0.06] pt-5">
           <div>
-            <label className="block text-xs font-medium text-[#625658]">
+            <label className="block text-xs font-medium text-[#5c5758]">
               Item ou serviço *
             </label>
             <input
@@ -213,7 +213,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#625658]">
+            <label className="block text-xs font-medium text-[#5c5758]">
               Descrição / defeito *
             </label>
             <textarea
@@ -227,13 +227,13 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-[#1e1819]/[0.06] pt-5">
+        <div className="space-y-3 border-t border-[#1b191a]/[0.06] pt-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#625658]">Valores</span>
+            <span className="text-xs font-medium text-[#5c5758]">Valores</span>
             <button
               type="button"
               onClick={() => setItems((prev) => [...prev, createEmptyItem()])}
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
             >
               <Plus className="h-3.5 w-3.5" />
               Adicionar item
@@ -273,7 +273,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                     type="button"
                     onClick={() => removeItem(item.id)}
                     disabled={items.length <= 1}
-                    className="rounded-lg p-2 text-[#8c7f81] transition hover:bg-[#1e1819]/[0.06] hover:text-[#1e1819] disabled:opacity-25"
+                    className="rounded-lg p-2 text-[#858081] transition hover:bg-[#1b191a]/[0.06] hover:text-[#1b191a] disabled:opacity-25"
                     aria-label="Remover item"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -284,8 +284,8 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <span className="text-xs text-[#8c7f81]">Total estimado</span>
-            <span className="text-lg font-semibold text-[#1e1819]">
+            <span className="text-xs text-[#858081]">Total estimado</span>
+            <span className="text-lg font-semibold text-[#1b191a]">
               {formatCurrency(total)}
             </span>
           </div>
@@ -297,7 +297,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="flex w-full items-center justify-between px-5 py-4 text-left text-xs font-medium text-[#625658] transition hover:text-[#1e1819]"
+          className="flex w-full items-center justify-between px-5 py-4 text-left text-xs font-medium text-[#5c5758] transition hover:text-[#1b191a]"
         >
           <span>Mais opções (detalhes, prazo, garantia, desconto, pago)</span>
           <ChevronDown
@@ -308,10 +308,10 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         </button>
 
         {showAdvanced && (
-          <div className="space-y-4 border-t border-[#1e1819]/[0.06] px-5 pb-5 pt-4">
+          <div className="space-y-4 border-t border-[#1b191a]/[0.06] px-5 pb-5 pt-4">
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-medium text-[#625658]">
+                <label className="block text-xs font-medium text-[#5c5758]">
                   Detalhes do item
                 </label>
                 <input
@@ -324,7 +324,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#625658]">
+                <label className="block text-xs font-medium text-[#5c5758]">
                   Status
                 </label>
                 <select
@@ -344,7 +344,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#625658]">
+              <label className="block text-xs font-medium text-[#5c5758]">
                 Diagnóstico / observação técnica
               </label>
               <textarea
@@ -358,7 +358,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
 
             <div className="grid gap-3.5 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-medium text-[#625658]">
+                <label className="block text-xs font-medium text-[#5c5758]">
                   Previsão
                 </label>
                 <input
@@ -369,7 +369,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#625658]">
+                <label className="block text-xs font-medium text-[#5c5758]">
                   Garantia (dias)
                 </label>
                 <input
@@ -381,7 +381,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#625658]">
+                <label className="block text-xs font-medium text-[#5c5758]">
                   Desconto (R$)
                 </label>
                 <input
@@ -397,12 +397,12 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#4a3f41]">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#454142]">
                 <input
                   type="checkbox"
                   checked={paid}
                   onChange={(e) => setPaid(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#231b1d]"
+                  className="h-4 w-4 rounded accent-[#201d1e]"
                 />
                 Já foi pago
               </label>

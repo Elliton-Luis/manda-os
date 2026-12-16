@@ -43,7 +43,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
   if (!hydrated) {
     return (
-      <div className="min-h-screen px-4 py-16 text-center text-sm text-[#625658]">
+      <div className="min-h-screen px-4 py-16 text-center text-sm text-[#5c5758]">
         Carregando...
       </div>
     );
@@ -53,7 +53,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     return (
       <div className="min-h-screen px-4 py-16">
         <div className="glass-card mx-auto max-w-sm rounded-xl p-8 text-center">
-          <p className="text-base font-semibold text-[#1e1819]">
+          <p className="text-base font-semibold text-[#1b191a]">
             Ordem não encontrada
           </p>
           <Link
@@ -97,7 +97,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
         <div className="glass-panel mx-auto flex max-w-2xl items-center justify-between gap-2 rounded-xl px-3.5 py-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] transition hover:bg-[#1e1819]/[0.05] hover:text-[#1e1819]"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] transition hover:bg-[#1b191a]/[0.05] hover:text-[#1b191a]"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Ordens</span>
@@ -108,12 +108,12 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               type="button"
               onClick={() => setShowActions((v) => !v)}
               className={`btn-glass flex h-9 w-9 items-center justify-center rounded-lg ${
-                showActions ? "bg-[#1e1819]/[0.08]" : ""
+                showActions ? "bg-[#1b191a]/[0.08]" : ""
               }`}
               title="Mais ações"
               aria-label="Mais ações"
             >
-              <MoreHorizontal className="h-4 w-4 text-[#1e1819]" />
+              <MoreHorizontal className="h-4 w-4 text-[#1b191a]" />
             </button>
 
             <button
@@ -197,14 +197,14 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               <button
                 type="button"
                 onClick={() => setShowMessagePreview((v) => !v)}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#625658] hover:text-[#1e1819]"
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#5c5758] hover:text-[#1b191a]"
               >
                 {showMessagePreview ? "Ocultar texto" : "Ver texto WhatsApp"}
               </button>
             </div>
 
             {showMessagePreview && (
-              <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-[#1e1819]/[0.04] p-3.5 font-sans text-xs text-[#4a3f41]">
+              <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-[#1b191a]/[0.04] p-3.5 font-sans text-xs text-[#454142]">
                 {whatsappMessage}
               </pre>
             )}
@@ -215,7 +215,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       <main className="mx-auto max-w-2xl px-4 pt-6 sm:px-6">
         {justCreated && (
           <div className="no-print glass-panel mb-4 flex items-center justify-between gap-3 rounded-xl px-5 py-3.5">
-            <p className="text-xs font-medium text-[#1e1819]">
+            <p className="text-xs font-medium text-[#1b191a]">
               OS {formatOrderNumber(order.number)} pronta para envio.
             </p>
             <a
@@ -233,7 +233,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
         {/* Comprovante Apple Glass */}
         <article className="glass-card print-card overflow-hidden rounded-xl">
           {/* Cabeçalho Off-Black levemente avermelhado */}
-          <header className="bg-[#231b1d] px-6 py-6 text-[#f4f7fc] sm:px-8">
+          <header className="bg-[#201d1e] px-6 py-6 text-[#f4f7fc] sm:px-8">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
@@ -272,7 +272,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </span>
 
                   {order.paid && (
-                    <span className="rounded-md bg-[#1e1819]/[0.06] px-2.5 py-1 text-xs font-medium text-[#4a3f41]">
+                    <span className="rounded-md bg-[#1b191a]/[0.06] px-2.5 py-1 text-xs font-medium text-[#454142]">
                       Pago
                       {order.paymentMethod ? ` · ${order.paymentMethod}` : ""}
                     </span>
@@ -280,7 +280,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                 </div>
 
                 {order.estimatedDelivery && (
-                  <span className="text-xs text-[#625658]">
+                  <span className="text-xs text-[#5c5758]">
                     Previsão {formatDate(order.estimatedDelivery)}
                   </span>
                 )}
@@ -294,7 +294,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                       <div
                         key={step}
                         className={`h-1 rounded-full transition ${
-                          done ? "bg-[#231b1d]" : "bg-[#1e1819]/[0.1]"
+                          done ? "bg-[#201d1e]" : "bg-[#1b191a]/[0.1]"
                         }`}
                       />
                     );
@@ -303,8 +303,8 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               )}
 
               {order.status === "orcamento" && (
-                <div className="no-print mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#1e1819]/[0.04] px-4 py-3">
-                  <p className="text-xs text-[#4a3f41]">
+                <div className="no-print mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#1b191a]/[0.04] px-4 py-3">
+                  <p className="text-xs text-[#454142]">
                     Aguardando aprovação do cliente
                   </p>
                   <button
@@ -320,30 +320,30 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             </section>
 
             {/* Cliente e Item */}
-            <section className="grid gap-5 border-t border-[#1e1819]/[0.07] pt-5 sm:grid-cols-2">
+            <section className="grid gap-5 border-t border-[#1b191a]/[0.07] pt-5 sm:grid-cols-2">
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-[#8c7f81]">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#858081]">
                   Cliente
                 </p>
-                <p className="mt-1 text-base font-semibold text-[#1e1819]">
+                <p className="mt-1 text-base font-semibold text-[#1b191a]">
                   {order.customerName}
                 </p>
                 {order.customerPhone && (
-                  <p className="mt-0.5 text-xs text-[#625658]">
+                  <p className="mt-0.5 text-xs text-[#5c5758]">
                     {order.customerPhone}
                   </p>
                 )}
               </div>
 
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-[#8c7f81]">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#858081]">
                   Item / Serviço
                 </p>
-                <p className="mt-1 text-base font-semibold text-[#1e1819]">
+                <p className="mt-1 text-base font-semibold text-[#1b191a]">
                   {order.itemTitle}
                 </p>
                 {order.itemDetails && (
-                  <p className="mt-0.5 text-xs text-[#625658]">
+                  <p className="mt-0.5 text-xs text-[#5c5758]">
                     {order.itemDetails}
                   </p>
                 )}
@@ -351,22 +351,22 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             </section>
 
             {/* Descrição */}
-            <section className="space-y-3 border-t border-[#1e1819]/[0.07] pt-5">
+            <section className="space-y-3 border-t border-[#1b191a]/[0.07] pt-5">
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-[#8c7f81]">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#858081]">
                   Descrição
                 </p>
-                <p className="mt-1 whitespace-pre-line text-sm text-[#2c2426]">
+                <p className="mt-1 whitespace-pre-line text-sm text-[#282526]">
                   {order.reportedIssue}
                 </p>
               </div>
 
               {order.technicalNotes && (
                 <div className="pt-1">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#8c7f81]">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#858081]">
                     Observação técnica
                   </p>
-                  <p className="mt-1 whitespace-pre-line text-sm text-[#4a3f41]">
+                  <p className="mt-1 whitespace-pre-line text-sm text-[#454142]">
                     {order.technicalNotes}
                   </p>
                 </div>
@@ -374,10 +374,10 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             </section>
 
             {/* Valores */}
-            <section className="border-t border-[#1e1819]/[0.07] pt-5">
+            <section className="border-t border-[#1b191a]/[0.07] pt-5">
               <div className="space-y-2">
                 {order.items.length === 0 ? (
-                  <p className="text-xs text-[#8c7f81]">
+                  <p className="text-xs text-[#858081]">
                     Valores a definir.
                   </p>
                 ) : (
@@ -386,15 +386,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                       key={item.id}
                       className="flex items-baseline justify-between gap-4 text-sm"
                     >
-                      <span className="text-[#2c2426]">
+                      <span className="text-[#282526]">
                         {item.description}
                         {item.quantity > 1 && (
-                          <span className="ml-1.5 text-xs text-[#8c7f81]">
+                          <span className="ml-1.5 text-xs text-[#858081]">
                             ×{item.quantity}
                           </span>
                         )}
                       </span>
-                      <span className="shrink-0 font-medium text-[#1e1819]">
+                      <span className="shrink-0 font-medium text-[#1b191a]">
                         {formatCurrency(item.quantity * item.unitPrice)}
                       </span>
                     </div>
@@ -402,24 +402,24 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                 )}
               </div>
 
-              <div className="mt-4 space-y-1 border-t border-[#1e1819]/[0.07] pt-4">
+              <div className="mt-4 space-y-1 border-t border-[#1b191a]/[0.07] pt-4">
                 {order.discount > 0 && (
                   <>
-                    <div className="flex justify-between text-xs text-[#625658]">
+                    <div className="flex justify-between text-xs text-[#5c5758]">
                       <span>Subtotal</span>
                       <span>{formatCurrency(subtotal)}</span>
                     </div>
-                    <div className="flex justify-between text-xs text-[#625658]">
+                    <div className="flex justify-between text-xs text-[#5c5758]">
                       <span>Desconto</span>
                       <span>- {formatCurrency(order.discount)}</span>
                     </div>
                   </>
                 )}
                 <div className="flex items-baseline justify-between pt-1">
-                  <span className="text-xs font-medium uppercase tracking-wider text-[#8c7f81]">
+                  <span className="text-xs font-medium uppercase tracking-wider text-[#858081]">
                     Total
                   </span>
-                  <span className="text-xl font-semibold tracking-tight text-[#1e1819]">
+                  <span className="text-xl font-semibold tracking-tight text-[#1b191a]">
                     {formatCurrency(total)}
                   </span>
                 </div>
@@ -428,14 +428,14 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
             {/* Rodapé discreto */}
             {(order.warrantyDays > 0 || shop.terms) && (
-              <footer className="border-t border-[#1e1819]/[0.07] pt-4 text-xs text-[#625658]">
+              <footer className="border-t border-[#1b191a]/[0.07] pt-4 text-xs text-[#5c5758]">
                 {order.warrantyDays > 0 && (
-                  <p className="font-medium text-[#4a3f41]">
+                  <p className="font-medium text-[#454142]">
                     Garantia de {order.warrantyDays} dias
                   </p>
                 )}
                 {shop.terms && (
-                  <p className="mt-1 leading-relaxed text-[#8c7f81]">
+                  <p className="mt-1 leading-relaxed text-[#858081]">
                     {shop.terms}
                   </p>
                 )}
@@ -456,7 +456,7 @@ export default function OrderReceiptPage({
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen px-4 py-16 text-center text-sm text-[#625658]">
+        <div className="min-h-screen px-4 py-16 text-center text-sm text-[#5c5758]">
           Carregando...
         </div>
       }

@@ -11,10 +11,10 @@ export function Navbar() {
     <header className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
       <div className="glass-panel mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-xl px-4 py-2.5 sm:px-5">
         <Link href="/" className="group flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#231b1d] text-xs font-bold tracking-tight text-[#f4f7fc] transition-transform duration-200 group-hover:scale-105">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#201d1e] text-xs font-bold tracking-tight text-[#f4f7fc] transition-transform duration-200 group-hover:scale-105">
             OS
           </div>
-          <span className="truncate text-sm font-semibold tracking-tight text-[#1e1819] sm:text-base">
+          <span className="truncate text-sm font-semibold tracking-tight text-[#1b191a] sm:text-base">
             {shop.name}
           </span>
         </Link>
@@ -26,7 +26,7 @@ export function Navbar() {
             title="Configurações da loja"
             aria-label="Configurações da loja"
           >
-            <Settings className="h-4 w-4 text-[#4f4446]" />
+            <Settings className="h-4 w-4 text-[#494546]" />
           </Link>
 
           <Link

@@ -7,17 +7,17 @@
   --paper-tint: #e5ebf3;
 
   /* Off-black levemente avermelhado */
-  --ink: #1e1819;
-  --ink-strong: #231b1d;
-  --ink-hover: #302527;
-  --ink-muted: #625658;
-  --ink-subtle: #8c7f81;
+  --ink: #1b191a;
+  --ink-strong: #201d1e;
+  --ink-hover: #2b2728;
+  --ink-muted: #5c5758;
+  --ink-subtle: #858081;
 
   /* Glass surfaces */
   --glass-bg: rgba(244, 248, 253, 0.68);
   --glass-bg-strong: rgba(247, 250, 254, 0.84);
   --glass-border: rgba(255, 255, 255, 0.78);
-  --glass-ring: rgba(30, 24, 25, 0.07);
+  --glass-ring: rgba(27, 25, 26, 0.07);
 }
 
 @theme inline {
@@ -45,8 +45,8 @@ body {
   -webkit-backdrop-filter: blur(22px) saturate(140%);
   border: 1px solid var(--glass-border);
   box-shadow:
-    0 10px 30px -12px rgba(30, 24, 25, 0.08),
-    0 1px 2px rgba(30, 24, 25, 0.03),
+    0 10px 30px -12px rgba(27, 25, 26, 0.08),
+    0 1px 2px rgba(27, 25, 26, 0.03),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
@@ -56,7 +56,7 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   border: 1px solid var(--glass-border);
   box-shadow:
-    0 6px 24px -10px rgba(30, 24, 25, 0.07),
+    0 6px 24px -10px rgba(27, 25, 26, 0.07),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -74,8 +74,8 @@ body {
   background: rgba(249, 251, 255, 0.94);
   border-color: rgba(255, 255, 255, 0.95);
   box-shadow:
-    0 16px 34px -14px rgba(30, 24, 25, 0.16),
-    0 3px 10px -4px rgba(30, 24, 25, 0.06),
+    0 16px 34px -14px rgba(27, 25, 26, 0.16),
+    0 3px 10px -4px rgba(27, 25, 26, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
@@ -85,7 +85,7 @@ body {
 
 .glass-input {
   background: rgba(246, 249, 254, 0.78);
-  border: 1px solid rgba(30, 24, 25, 0.1);
+  border: 1px solid rgba(27, 25, 26, 0.1);
   color: var(--ink);
   transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
@@ -96,8 +96,8 @@ body {
 
 .glass-input:focus {
   background: rgba(249, 251, 255, 0.96);
-  border-color: rgba(35, 27, 29, 0.32);
-  box-shadow: 0 0 0 3px rgba(35, 27, 29, 0.07);
+  border-color: rgba(32, 29, 30, 0.32);
+  box-shadow: 0 0 0 3px rgba(32, 29, 30, 0.07);
   outline: none;
 }
 
@@ -105,7 +105,7 @@ body {
   background-color: var(--ink-strong);
   color: var(--paper-soft);
   box-shadow:
-    0 8px 20px -8px rgba(35, 27, 29, 0.42),
+    0 8px 20px -8px rgba(32, 29, 30, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition:
     background-color 180ms ease,
@@ -117,7 +117,7 @@ body {
   background-color: var(--ink-hover);
   transform: translateY(-1px) scale(1.02);
   box-shadow:
-    0 14px 26px -10px rgba(35, 27, 29, 0.55),
+    0 14px 26px -10px rgba(32, 29, 30, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
@@ -127,11 +127,11 @@ body {
 
 .btn-glass {
   background: rgba(245, 248, 253, 0.72);
-  border: 1px solid rgba(30, 24, 25, 0.09);
+  border: 1px solid rgba(27, 25, 26, 0.09);
   color: var(--ink);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 2px 8px -4px rgba(30, 24, 25, 0.05);
+  box-shadow: 0 2px 8px -4px rgba(27, 25, 26, 0.05);
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
@@ -141,9 +141,9 @@ body {
 
 .btn-glass:hover {
   background: rgba(249, 251, 255, 0.96);
-  border-color: rgba(30, 24, 25, 0.16);
+  border-color: rgba(27, 25, 26, 0.16);
   transform: translateY(-1px) scale(1.02);
-  box-shadow: 0 10px 22px -10px rgba(30, 24, 25, 0.14);
+  box-shadow: 0 10px 22px -10px rgba(27, 25, 26, 0.14);
 }
 
 .btn-glass:active {
@@ -159,7 +159,7 @@ body {
   body {
     background: #f7f9fc !important;
     background-image: none !important;
-    color: #1e1819 !important;
+    color: #1b191a !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -172,6 +172,6 @@ body {
     background: #f8fafd !important;
     backdrop-filter: none !important;
     box-shadow: none !important;
-    border: 1px solid rgba(30, 24, 25, 0.12) !important;
+    border: 1px solid rgba(27, 25, 26, 0.12) !important;
   }
 }
