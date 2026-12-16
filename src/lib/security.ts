@@ -46,7 +46,7 @@ export function sanitizePhotosArray(raw: unknown, shopId?: string): string[] {
   if (!Array.isArray(raw)) return [];
   const result: string[] = [];
   for (const item of raw) {
-    if (result.length >= 3) break;
+    if (result.length >= 5) break;
     const clean = sanitizeMediaUrl(item, shopId, 250000);
     if (clean) result.push(clean);
   }

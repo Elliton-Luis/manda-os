@@ -1,6 +1,11 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { ensureSchema, rowToOrder } from "@/lib/db";
+import {
+  ensureSchema,
+  getOrderPhotos,
+  replaceOrderPhotos,
+  rowToOrder,
+} from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
 import {
   checkRateLimit,
@@ -46,6 +51,54 @@ function sanitizeItems(raw: unknown): OrderItem[] {
       unitPrice: clampNum(obj.unitPrice, 0, 10000000),
     };
   });
+}
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await getAuthenticatedContext();
+  if (!auth) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+
+  const ip = getClientIp(request);
+  const allowed = await checkRateLimit(`orders-one:${ip}`, 120, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Muitas requisições. Aguarde um momento." },
+      { status: 429 }
+    );
+  }
+
+  try {
+    const { id } = await context.params;
+    const db = await ensureSchema();
+    const res = await db.execute({
+      sql: "SELECT * FROM service_orders WHERE id = ? AND shop_id = ? LIMIT 1",
+      args: [id, auth.shop.id],
+    });
+
+    if (res.rows.length === 0) {
+      return NextResponse.json(
+        { error: "Ordem não encontrada." },
+        { status: 404 }
+      );
+    }
+
+    const row = res.rows[0] as unknown as Record<string, unknown>;
+    const order = rowToOrder(row);
+    const photos = await getOrderPhotos(order.id, row.photos_json);
+    return NextResponse.json({
+      order: { ...order, photos: photos.length > 0 ? photos : undefined },
+    });
+  } catch (error) {
+    console.error("GET /api/orders/[id] error:", error);
+    return NextResponse.json(
+      { error: "Erro ao carregar ordem." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function PATCH(
@@ -102,9 +155,16 @@ export async function PATCH(
       );
     }
 
-    const current = rowToOrder(
-      existingRes.rows[0] as unknown as Record<string, unknown>
+    const existingRow = existingRes.rows[0] as unknown as Record<string, unknown>;
+    const currentBase = rowToOrder(existingRow);
+    const existingPhotos = await getOrderPhotos(
+      currentBase.id,
+      existingRow.photos_json
     );
+    const current: ServiceOrder = {
+      ...currentBase,
+      photos: existingPhotos.length > 0 ? existingPhotos : undefined,
+    };
     const nowIso = new Date().toISOString();
 
     const nextStatus: OrderStatus =
@@ -225,12 +285,19 @@ export async function PATCH(
         updatedOrder.assignedTo ?? null,
         updatedOrder.estimatedDelivery ?? null,
         JSON.stringify(warrantySeal),
-        JSON.stringify(updatedOrder.photos || []),
+        "[]",
         nowIso,
         id,
         auth.shop.id,
       ],
     });
+
+    if (body.photos !== undefined) {
+      await replaceOrderPhotos(id, auth.shop.id, updatedOrder.photos || []);
+    } else if (existingPhotos.length > 0 && existingRow.photos_json && String(existingRow.photos_json) !== "[]") {
+      // Migração transparente de OS legada para order_photos
+      await replaceOrderPhotos(id, auth.shop.id, existingPhotos);
+    }
 
     if (updatedOrder.shareCode) {
       try {
@@ -310,6 +377,11 @@ export async function DELETE(
       args: [id, auth.shop.id],
     });
 
+    const oldPhotos =
+      existingRes.rows.length > 0
+        ? await getOrderPhotos(id, existingRes.rows[0].photos_json)
+        : [];
+
     const deleteRes = await db.execute({
       sql: "DELETE FROM service_orders WHERE id = ? AND shop_id = ?",
       args: [id, auth.shop.id],
@@ -334,17 +406,8 @@ export async function DELETE(
         }
       }
 
-      if (existingRes.rows[0].photos_json) {
-        try {
-          const oldPhotos = JSON.parse(
-            String(existingRes.rows[0].photos_json)
-          ) as string[];
-          for (const photo of oldPhotos) {
-            void deleteFromR2ByUrl(photo, auth.shop.id);
-          }
-        } catch {
-          // ignore
-        }
+      for (const photo of oldPhotos) {
+        void deleteFromR2ByUrl(photo, auth.shop.id);
       }
     }
 

@@ -107,6 +107,19 @@ export async function ensureSchema(): Promise<Client> {
         CREATE INDEX IF NOT EXISTS idx_orders_shop_created ON service_orders(shop_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_orders_share_code ON service_orders(share_code);
 
+        CREATE TABLE IF NOT EXISTS order_photos (
+          id TEXT PRIMARY KEY,
+          order_id TEXT NOT NULL,
+          shop_id TEXT NOT NULL,
+          position INTEGER NOT NULL DEFAULT 0,
+          data_url TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (order_id) REFERENCES service_orders(id) ON DELETE CASCADE,
+          FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_order_photos_order_id ON order_photos(order_id, position ASC);
+
         CREATE TABLE IF NOT EXISTS app_settings (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL,
@@ -403,6 +416,55 @@ export interface AdminAuditEntry {
   ip: string | null;
   detail: string | null;
   createdAt: string;
+}
+
+export async function getOrderPhotos(
+  orderId: string,
+  legacyPhotosJson?: unknown
+): Promise<string[]> {
+  if (!isTursoConfigured()) return [];
+  const db = await ensureSchema();
+  const res = await db.execute({
+    sql: "SELECT data_url FROM order_photos WHERE order_id = ? ORDER BY position ASC",
+    args: [orderId],
+  });
+  if (res.rows.length > 0) {
+    return res.rows.map((r) => String(r.data_url));
+  }
+  // Fallback retrocompatível para OS antigas que ainda tinham fotos em service_orders.photos_json
+  if (legacyPhotosJson) {
+    try {
+      const parsed = JSON.parse(String(legacyPhotosJson));
+      if (Array.isArray(parsed)) {
+        return parsed.filter((v): v is string => typeof v === "string" && v.length > 0);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return [];
+}
+
+export async function replaceOrderPhotos(
+  orderId: string,
+  shopId: string,
+  photos: string[]
+): Promise<void> {
+  const db = await ensureSchema();
+  const nowIso = new Date().toISOString();
+  await db.execute({
+    sql: "DELETE FROM order_photos WHERE order_id = ?",
+    args: [orderId],
+  });
+  for (let i = 0; i < photos.length; i++) {
+    await db.execute({
+      sql: `
+        INSERT INTO order_photos (id, order_id, shop_id, position, data_url, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `,
+      args: [crypto.randomUUID(), orderId, shopId, i, photos[i], nowIso],
+    });
+  }
 }
 
 export async function logAdminAudit(entry: {

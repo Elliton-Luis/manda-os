@@ -56,6 +56,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     getOrderById,
     shop: localShop,
     hydrated,
+    dbConfigured,
     updateOrderStatus,
     toggleOrderPaid,
     ensureShareUrl,
@@ -67,12 +68,31 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const [showActions, setShowActions] = useState(false);
   const [showMessagePreview, setShowMessagePreview] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const [onDemandPhotos, setOnDemandPhotos] = useState<string[] | null>(null);
   const [remoteRecord, setRemoteRecord] = useState<SharedOrderRecord | null>(
     null
   );
   const [loadingRemote, setLoadingRemote] = useState(false);
 
   const localOrder = getOrderById(id);
+
+  // Carrega fotos sob demanda da tabela order_photos quando o lojista abre a OS específica
+  useEffect(() => {
+    if (!hydrated || !dbConfigured || !localOrder) return;
+    if (localOrder.photos && localOrder.photos.length > 0) return;
+    let active = true;
+    fetch(`/api/orders/${localOrder.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { order?: { photos?: string[] } } | null) => {
+        if (active && data?.order?.photos) {
+          setOnDemandPhotos(data.order.photos);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [hydrated, dbConfigured, localOrder]);
 
   // Carrega da API quando não existe localmente (acesso externo) + atualização automática inteligente
   useEffect(() => {
@@ -149,7 +169,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   }, [hydrated, id, localOrder, updateOrderStatus]);
 
   const isExternalView = !localOrder && Boolean(remoteRecord);
-  const order = localOrder ?? remoteRecord?.order;
+  const baseOrder = localOrder ?? remoteRecord?.order;
+  const order =
+    baseOrder &&
+    localOrder &&
+    (!baseOrder.photos || baseOrder.photos.length === 0) &&
+    onDemandPhotos &&
+    onDemandPhotos.length > 0
+      ? { ...baseOrder, photos: onDemandPhotos }
+      : baseOrder;
   const shop: ShopProfile =
     isExternalView && remoteRecord
       ? { ...localShop, ...remoteRecord.shop }

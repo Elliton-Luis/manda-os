@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { ensureSchema, rowToOrder } from "@/lib/db";
+import { ensureSchema, replaceOrderPhotos, rowToOrder } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
 import {
   checkRateLimit,
@@ -64,9 +64,17 @@ export async function GET(request: Request) {
 
   try {
     const db = await ensureSchema();
+    // Listagem leve: NÃO lê photos_json nem order_photos (fotos são carregadas sob demanda ao abrir 1 OS)
     const res = await db.execute({
       sql: `
-        SELECT * FROM service_orders
+        SELECT
+          id, shop_id, share_code, number, status,
+          customer_name, customer_phone, item_title, item_details,
+          reported_issue, technical_notes, items_json, discount,
+          warranty_days, paid, payment_method, installments, card_fee_percent,
+          assigned_to, estimated_delivery, warranty_seal_json,
+          created_at, updated_at
+        FROM service_orders
         WHERE shop_id = ?
         ORDER BY created_at DESC
         LIMIT 500
@@ -237,11 +245,15 @@ export async function POST(request: Request) {
         assignedTo ?? null,
         estimatedDelivery ?? null,
         JSON.stringify(warrantySeal),
-        JSON.stringify(photos),
+        "[]",
         nowIso,
         nowIso,
       ],
     });
+
+    if (photos.length > 0) {
+      await replaceOrderPhotos(id, auth.shop.id, photos);
+    }
 
     // Aquece cache no Upstash Redis para links públicos ultrarrápidos
     try {

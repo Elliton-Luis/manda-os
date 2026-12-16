@@ -1,23 +1,48 @@
 "use client";
 
-import { Suspense, use } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { OrderForm } from "@/components/OrderForm";
 import { useOS } from "@/context/OSContext";
+import { ServiceOrder } from "@/types/os";
 
 function EditarOSContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { getOrderById, hydrated } = useOS();
-  const order = getOrderById(id);
+  const { getOrderById, hydrated, dbConfigured } = useOS();
+  const listOrder = getOrderById(id);
+  const [fullOrder, setFullOrder] = useState<ServiceOrder | null>(null);
+  const [loadingFull, setLoadingFull] = useState(false);
 
-  if (!hydrated) {
+  // Carrega a OS completa (incluindo fotos da tabela order_photos) sob demanda
+  useEffect(() => {
+    if (!hydrated || !dbConfigured || !listOrder) return;
+    let active = true;
+    setLoadingFull(true);
+    fetch(`/api/orders/${listOrder.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { order?: ServiceOrder } | null) => {
+        if (active && data?.order) {
+          setFullOrder(data.order);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingFull(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hydrated, dbConfigured, listOrder]);
+
+  if (!hydrated || (dbConfigured && listOrder && loadingFull && !fullOrder)) {
     return (
       <div className="glass-card rounded-xl p-8 text-center text-sm text-[#5c5758]">
         Carregando...
       </div>
     );
   }
+
+  const order = fullOrder ?? listOrder;
 
   if (!order) {
     return (

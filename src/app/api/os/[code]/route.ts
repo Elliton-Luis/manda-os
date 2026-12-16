@@ -9,7 +9,13 @@ import {
   StoredShareRecord,
   toPublicRecord,
 } from "@/lib/kv";
-import { ensureSchema, isTursoConfigured, rowToOrder, rowToShop } from "@/lib/db";
+import {
+  ensureSchema,
+  getOrderPhotos,
+  isTursoConfigured,
+  rowToOrder,
+  rowToShop,
+} from "@/lib/db";
 import { isSameOriginRequest, readJsonWithLimit } from "@/lib/security";
 
 async function loadFromTursoByCode(
@@ -32,7 +38,12 @@ async function loadFromTursoByCode(
     });
     if (shopRes.rows.length === 0) return null;
 
-    const order = rowToOrder(orderRow);
+    const orderBase = rowToOrder(orderRow);
+    const photos = await getOrderPhotos(orderBase.id, orderRow.photos_json);
+    const order = {
+      ...orderBase,
+      photos: photos.length > 0 ? photos : undefined,
+    };
     const shop = rowToShop(
       shopRes.rows[0] as unknown as Record<string, unknown>
     );

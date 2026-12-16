@@ -55,25 +55,29 @@ export async function GET(request: Request) {
   try {
     const db = await ensureSchema();
 
-    // Exporta usuários SEM password_hash, lojas, ordens (telefones continuam criptografados em AES-256-GCM) e settings
-    const [usersRes, shopsRes, ordersRes, settingsRes] = await Promise.all([
-      db.execute("SELECT id, email, created_at FROM users ORDER BY created_at ASC"),
-      db.execute("SELECT * FROM shops ORDER BY updated_at DESC"),
-      db.execute("SELECT * FROM service_orders ORDER BY created_at DESC"),
-      db.execute("SELECT * FROM app_settings"),
-    ]);
+    // Exporta usuários SEM password_hash, lojas, ordens (telefones continuam criptografados em AES-256-GCM), fotos e settings
+    const [usersRes, shopsRes, ordersRes, photosRes, settingsRes] =
+      await Promise.all([
+        db.execute("SELECT id, email, approval_status, created_at FROM users ORDER BY created_at ASC"),
+        db.execute("SELECT * FROM shops ORDER BY updated_at DESC"),
+        db.execute("SELECT * FROM service_orders ORDER BY created_at DESC"),
+        db.execute("SELECT * FROM order_photos ORDER BY order_id, position ASC"),
+        db.execute("SELECT * FROM app_settings"),
+      ]);
 
     const payload = {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       counts: {
         users: usersRes.rows.length,
         shops: shopsRes.rows.length,
         orders: ordersRes.rows.length,
+        photos: photosRes.rows.length,
       },
       users: usersRes.rows,
       shops: shopsRes.rows,
       service_orders: ordersRes.rows,
+      order_photos: photosRes.rows,
       app_settings: settingsRes.rows,
     };
 
