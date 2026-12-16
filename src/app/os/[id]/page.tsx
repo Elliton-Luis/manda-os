@@ -6,11 +6,14 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  CheckCircle2,
   Copy,
   CreditCard,
   MessageCircle,
   MoreHorizontal,
+  PackageCheck,
   Pencil,
+  Play,
   Printer,
   ThumbsUp,
 } from "lucide-react";
@@ -196,7 +199,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   }
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="print-wrapper min-h-screen pb-16">
       {/* Barra flutuante minimalista (não imprime) */}
       <div className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
         <div className="glass-panel mx-auto flex max-w-2xl items-center justify-between gap-2 rounded-xl px-3.5 py-2">
@@ -340,7 +343,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
         )}
       </div>
 
-      <main className="mx-auto max-w-2xl px-4 pt-6 sm:px-6">
+      <main className="print-main mx-auto max-w-2xl px-4 pt-6 sm:px-6">
         {!isExternalView && justCreated && (
           <div className="no-print glass-panel mb-4 flex items-center justify-between gap-3 rounded-xl px-5 py-3.5">
             <p className="text-xs font-medium text-[#1b191a]">
@@ -385,7 +388,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             </div>
           </header>
 
-          <div className="space-y-6 p-6 sm:p-8">
+          <div className="print-body space-y-6 p-6 sm:p-8">
             {/* Status + barra sutil */}
             <section>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -443,6 +446,64 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   >
                     <ThumbsUp className="h-3.5 w-3.5" />
                     {approving ? "Aprovando..." : "Aprovar orçamento"}
+                  </button>
+                </div>
+              )}
+
+              {!isExternalView && order.status === "aprovada" && (
+                <div className="no-print mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1b191a]/[0.04] px-4 py-3">
+                  <p className="text-xs text-[#454142]">
+                    Orçamento aprovado — próxima etapa:
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateOrderStatus(order.id, "em_andamento")}
+                      className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Iniciar serviço
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateOrderStatus(order.id, "pronta")}
+                      className="btn-ink inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Marcar pronta
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!isExternalView && order.status === "em_andamento" && (
+                <div className="no-print mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#1b191a]/[0.04] px-4 py-3">
+                  <p className="text-xs text-[#454142]">
+                    Serviço em execução
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => updateOrderStatus(order.id, "pronta")}
+                    className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Marcar pronta
+                  </button>
+                </div>
+              )}
+
+              {!isExternalView && order.status === "pronta" && (
+                <div className="no-print mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#e2f1e8]/60 px-4 py-3">
+                  <p className="text-xs text-[#285e40]">
+                    Pronta para retirada pelo cliente
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => updateOrderStatus(order.id, "entregue")}
+                    className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                  >
+                    <PackageCheck className="h-3.5 w-3.5" />
+                    Marcar entregue
                   </button>
                 </div>
               )}
@@ -521,32 +582,46 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
             {/* Valores */}
             <section className="border-t border-[#1b191a]/[0.07] pt-5">
-              <div className="space-y-2">
-                {order.items.length === 0 ? (
-                  <p className="text-xs text-[#858081]">Valores a definir.</p>
-                ) : (
-                  order.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-baseline justify-between gap-4 text-sm"
-                    >
-                      <span className="text-[#282526]">
-                        {item.description}
-                        {item.quantity > 1 && (
-                          <span className="ml-1.5 text-xs text-[#858081]">
-                            ×{item.quantity}
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 font-medium text-[#1b191a]">
-                        {formatCurrency(item.quantity * item.unitPrice)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
+              <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-[#858081]">
+                Itens e valores
+              </p>
 
-              <div className="mt-4 space-y-1 border-t border-[#1b191a]/[0.07] pt-4">
+              {order.items.length === 0 ? (
+                <p className="text-xs text-[#858081]">Valores a definir.</p>
+              ) : (
+                <div className="overflow-hidden rounded-lg border border-[#1b191a]/[0.08]">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead className="bg-[#1b191a]/[0.03] text-[11px] uppercase tracking-wider text-[#858081]">
+                      <tr>
+                        <th className="px-3.5 py-2.5 font-medium">Item / Serviço</th>
+                        <th className="px-2.5 py-2.5 text-center font-medium">Qtd</th>
+                        <th className="px-3 py-2.5 text-right font-medium">Unitário</th>
+                        <th className="px-3.5 py-2.5 text-right font-medium">Valor</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1b191a]/[0.06]">
+                      {order.items.map((item) => (
+                        <tr key={item.id}>
+                          <td className="px-3.5 py-2.5 font-medium text-[#282526]">
+                            {item.description}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-center text-[#5c5758]">
+                            {item.quantity}
+                          </td>
+                          <td className="px-3 py-2.5 text-right text-[#5c5758]">
+                            {formatCurrency(item.unitPrice)}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-right font-semibold text-[#1b191a]">
+                            {formatCurrency(item.quantity * item.unitPrice)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="mt-4 space-y-1 pt-2">
                 {order.discount > 0 && (
                   <>
                     <div className="flex justify-between text-xs text-[#5c5758]">
@@ -571,7 +646,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             </section>
 
             {/* Rodapé discreto + Selo de Garantia não falsificável */}
-            <footer className="border-t border-[#1b191a]/[0.07] pt-4 text-xs text-[#5c5758]">
+            <footer className="print-footer border-t border-[#1b191a]/[0.07] pt-4 text-xs text-[#5c5758]">
               {order.warrantyDays > 0 && (
                 <p className="font-medium text-[#454142]">
                   Garantia de {order.warrantyDays} dias

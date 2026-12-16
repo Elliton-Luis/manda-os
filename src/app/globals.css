@@ -152,12 +152,17 @@ body {
 
 @media print {
   @page {
-    margin: 12mm;
+    margin: 10mm;
     size: A4 portrait;
   }
 
+  html,
   body {
-    background: #f7f9fc !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
     background-image: none !important;
     color: #1b191a !important;
     -webkit-print-color-adjust: exact;
@@ -168,10 +173,37 @@ body {
     display: none !important;
   }
 
+  .print-wrapper {
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-main {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
   .print-card {
-    background: #f8fafd !important;
+    width: 100% !important;
+    min-height: 277mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #ffffff !important;
     backdrop-filter: none !important;
     box-shadow: none !important;
-    border: 1px solid rgba(27, 25, 26, 0.12) !important;
+    border: 1px solid rgba(27, 25, 26, 0.14) !important;
+    border-radius: 6px !important;
+  }
+
+  .print-body {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .print-footer {
+    margin-top: auto !important;
   }
 }
