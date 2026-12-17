@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LogOut, Plus, RotateCcw, Settings } from "lucide-react";
+import { ChevronDown, LogOut, MoreVertical, Plus, RotateCcw, Settings } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HelpAssistant } from "@/components/HelpAssistant";
@@ -15,25 +15,35 @@ export function Navbar() {
   const { shop, user, dbConfigured, logout, refreshSession, loadLocalDemoNiche } =
     useOS();
   const [demoMenuOpen, setDemoMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [switchingNiche, setSwitchingNiche] = useState<DemoNicheKey | null>(
     null
   );
   const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const isDemoAccount =
     user?.email === "demo@mandaos.com.br" || !dbConfigured;
 
   useEffect(() => {
-    if (!demoMenuOpen) return;
+    if (!demoMenuOpen && !mobileMenuOpen) return;
     function onClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (demoMenuOpen && menuRef.current && !menuRef.current.contains(target)) {
         setDemoMenuOpen(false);
+      }
+      if (
+        mobileMenuOpen &&
+        mobileMenuRef.current &&
+        !mobileMenuRef.current.contains(target)
+      ) {
+        setMobileMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
-  }, [demoMenuOpen]);
+  }, [demoMenuOpen, mobileMenuOpen]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -136,10 +146,10 @@ export function Navbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Link
             href="/configuracoes"
-            className="btn-glass flex h-9 w-9 items-center justify-center rounded-lg"
+            className="btn-glass hidden h-9 w-9 items-center justify-center rounded-lg sm:flex"
             title="Configurações da loja"
             aria-label="Configurações da loja"
           >
@@ -150,7 +160,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 text-xs font-medium text-[#9c2f38] transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#b83b45] hover:bg-[#f5e6e8]/85 hover:shadow-[0_8px_18px_-10px_rgba(184,59,69,0.35)] active:scale-[0.98]"
+              className="hidden h-9 items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 text-xs font-medium text-[#9c2f38] transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#b83b45] hover:bg-[#f5e6e8]/85 hover:shadow-[0_8px_18px_-10px_rgba(184,59,69,0.35)] active:scale-[0.98] sm:inline-flex"
               title={`Sair da conta (${user.email})`}
               aria-label="Sair da conta"
             >
@@ -161,11 +171,55 @@ export function Navbar() {
 
           <Link
             href="/nova"
-            className="btn-ink inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm"
+            className="btn-ink inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm"
           >
             <Plus className="h-4 w-4" />
             <span>Nova OS</span>
           </Link>
+
+          <div ref={mobileMenuRef} className="relative sm:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Mais opções"
+              aria-expanded={mobileMenuOpen}
+              className="btn-glass flex h-9 w-9 items-center justify-center rounded-lg"
+            >
+              <MoreVertical className="h-4 w-4 text-[#494546]" />
+            </button>
+
+            {mobileMenuOpen && (
+              <div className="glass-card absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-xl p-1.5 shadow-xl">
+                <Link
+                  href="/configuracoes"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium text-[#1b191a] transition hover:bg-[#1b191a]/[0.06]"
+                >
+                  <Settings className="h-4 w-4 text-[#5c5758]" />
+                  <span>Configurações da loja</span>
+                </Link>
+
+                {user && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      void handleLogout();
+                    }}
+                    className="mt-0.5 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#9c2f38] transition hover:bg-[#f5e6e8]/75"
+                  >
+                    <LogOut className="h-4 w-4 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div>Sair da conta</div>
+                      <div className="truncate text-[10px] font-normal text-[#9c2f38]/75">
+                        {user.email}
+                      </div>
+                    </div>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
       </header>
