@@ -10,8 +10,8 @@
   --ink: #1b191a;
   --ink-strong: #201d1e;
   --ink-hover: #2b2728;
-  --ink-muted: #5c5758;
-  --ink-subtle: #858081;
+  --ink-muted: #544f50;
+  --ink-subtle: #6d6869;
 
   /* Glass surfaces */
   --glass-bg: rgba(244, 248, 253, 0.68);
@@ -25,6 +25,10 @@
   --color-foreground: var(--ink);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+html {
+  font-size: 17.5px;
 }
 
 body {
@@ -222,6 +226,10 @@ body {
   @page {
     margin: 10mm;
     size: A4 portrait;
+  }
+
+  html {
+    font-size: 16px !important;
   }
 
   html,
