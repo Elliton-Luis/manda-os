@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Camera, ChevronDown, Plus, Trash2, UserCheck, X } from "lucide-react";
+import { ArrowLeft, Camera, ChevronDown, Image as ImageIcon, Plus, Smartphone, Trash2, UserCheck, X } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import {
   ORDER_STATUS_META,
@@ -105,7 +105,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [photoStatus, setPhotoStatus] = useState("");
   const [photoWarning, setPhotoWarning] = useState("");
   const [cameraOpen, setCameraOpen] = useState(false);
-  const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const [photoSourceOpen, setPhotoSourceOpen] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
   const total = calculateTotal({
@@ -192,6 +192,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
+    setPhotoSourceOpen(false);
     await processPhotoFiles(files);
   }
 
@@ -522,37 +523,15 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
                   Limite atingido (3/3)
                 </button>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={uploadingPhoto}
-                    onClick={() => setCameraOpen(true)}
-                    className="btn-ink inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50"
-                  >
-                    <Camera className="h-3 w-3" />
-                    <span>{uploadingPhoto ? "Enviando..." : "Câmera"}</span>
-                  </button>
-                  <input
-                    ref={nativeCameraInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    disabled={uploadingPhoto}
-                    onChange={handlePhotoUpload}
-                    className="sr-only"
-                  />
-                  <label className="btn-glass cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-[#5c5758] hover:text-[#1b191a]">
-                    {uploadingPhoto ? "..." : "Galeria"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      disabled={uploadingPhoto}
-                      onChange={handlePhotoUpload}
-                      className="sr-only"
-                    />
-                  </label>
-                </>
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => setPhotoSourceOpen(true)}
+                  className="btn-ink inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>{uploadingPhoto ? "Enviando..." : "Adicionar foto"}</span>
+                </button>
               )}
             </div>
           </div>
@@ -809,6 +788,93 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         subtitle="Registrando os dados e atualizando o selo de garantia..."
       />
 
+      {photoSourceOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#1b191a]/60 p-4 backdrop-blur-sm sm:items-center"
+          onClick={() => setPhotoSourceOpen(false)}
+        >
+          <div
+            className="glass-card w-full max-w-sm overflow-hidden rounded-2xl p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-[#1b191a]">
+                  Adicionar foto
+                </h3>
+                <p className="text-[11px] text-[#5c5758]">
+                  Use a câmera do celular ou escolha da galeria ({photos.length}/3)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhotoSourceOpen(false)}
+                aria-label="Fechar opções de foto"
+                className="btn-glass flex h-8 w-8 items-center justify-center rounded-lg"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-2">
+              <label className="btn-ink flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-left">
+                <Smartphone className="h-4 w-4 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold">Câmera do celular</div>
+                  <div className="text-[11px] opacity-80">
+                    Tirar foto agora com a câmera do aparelho
+                  </div>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={uploadingPhoto}
+                  onChange={handlePhotoUpload}
+                  className="sr-only"
+                />
+              </label>
+
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => {
+                  setPhotoSourceOpen(false);
+                  setCameraOpen(true);
+                }}
+                className="btn-glass flex items-center gap-3 rounded-xl px-4 py-3 text-left text-[#1b191a]"
+              >
+                <Camera className="h-4 w-4 shrink-0 text-[#5c5758]" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold">Câmera ao vivo (app)</div>
+                  <div className="text-[11px] text-[#5c5758]">
+                    Abrir câmera direto na tela do aplicativo
+                  </div>
+                </div>
+              </button>
+
+              <label className="btn-glass flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-left text-[#1b191a]">
+                <ImageIcon className="h-4 w-4 shrink-0 text-[#5c5758]" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold">Galeria</div>
+                  <div className="text-[11px] text-[#5c5758]">
+                    Escolher fotos salvas no celular
+                  </div>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingPhoto}
+                  onChange={handlePhotoUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
       {cameraOpen && (
         <CameraCaptureModal
           onClose={() => setCameraOpen(false)}
@@ -816,9 +882,9 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
             setCameraOpen(false);
             void processPhotoFiles([file]);
           }}
-          onFallbackToNative={() => {
+          onSelectFiles={(files) => {
             setCameraOpen(false);
-            nativeCameraInputRef.current?.click();
+            void processPhotoFiles(files);
           }}
         />
       )}
