@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, ImagePlus, LogOut, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ImagePlus, LogOut, Plus, RotateCcw, Type, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { useOS } from "@/context/OSContext";
 import { ShopProfile } from "@/types/os";
@@ -11,6 +11,12 @@ import { formatPhoneInput } from "@/lib/format";
 import { CompressedImage, uploadCompressedImage } from "@/lib/image-compress";
 import { LogoCropModal } from "@/components/LogoCropModal";
 import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
+import {
+  FONT_SIZE_OPTIONS,
+  FontSizeOption,
+  applyFontSize,
+  getSavedFontSize,
+} from "@/lib/font-size";
 
 export default function ConfiguracoesPage() {
   const router = useRouter();
@@ -26,6 +32,16 @@ export default function ConfiguracoesPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [fontSize, setFontSize] = useState<FontSizeOption>("large");
+
+  useEffect(() => {
+    setFontSize(getSavedFontSize());
+  }, []);
+
+  function handleChangeFontSize(next: FontSizeOption) {
+    setFontSize(next);
+    applyFontSize(next);
+  }
 
   function handleLogoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -413,6 +429,41 @@ export default function ConfiguracoesPage() {
                 </div>
               </div>
             )}
+          </section>
+
+          {/* Tamanho da fonte (salvo no navegador) */}
+          <section className="glass-panel rounded-xl p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Type className="h-4 w-4 text-[#5c5758]" />
+                <span className="text-sm font-semibold text-[#1b191a]">
+                  Tamanho da fonte
+                </span>
+              </div>
+              <span className="text-[11px] text-[#858081]">
+                Salvo neste aparelho
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {FONT_SIZE_OPTIONS.map((opt) => {
+                const active = fontSize === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleChangeFontSize(opt.key)}
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition ${
+                      active
+                        ? "btn-ink font-semibold"
+                        : "btn-glass text-[#5c5758] hover:text-[#1b191a]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           <div className="flex items-center justify-between gap-3 pt-2">

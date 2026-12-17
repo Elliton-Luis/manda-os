@@ -11,6 +11,7 @@ import { OrderStatus, ServiceOrder, ShopProfile } from "@/types/os";
 import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
 import { DEMO_NICHES, DemoNicheKey } from "@/lib/demo-seeds";
 import { buildShortShareUrl, publishSharedOrder } from "@/lib/share";
+import { applyFontSize, getSavedFontSize } from "@/lib/font-size";
 
 const STORAGE_KEYS = {
   orders: "os-facil:v1:orders",
@@ -140,6 +141,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   }, [loadLocalData]);
 
   useEffect(() => {
+    applyFontSize(getSavedFontSize(), false);
     void refreshSession();
   }, [refreshSession]);
 
