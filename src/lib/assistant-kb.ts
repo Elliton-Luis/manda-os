@@ -132,7 +132,7 @@ export const ASSISTANT_NODES: Record<string, AssistantNode> = {
     id: "whatsapp_aprovar",
     title: "Um cliente consegue aprovar um orçamento?",
     answer:
-      "**Sim!** Quando você manda um orçamento no Zap, o cliente abre o link e vê um botão **Aprovar orçamento**.\n\nQuando ele aperta esse botão, o pedido já muda para **Aprovada** sozinho no seu celular!",
+      "**Sim!** Quando você manda um orçamento no Zap, o cliente abre o link, digita os **4 últimos números do WhatsApp** dele e vê um botão **Aprovar orçamento**.\n\nQuando ele aperta esse botão, o pedido já muda para **Aprovada** sozinho no seu celular!",
     keywords: ["aprovar", "aprovacao", "aprovação", "cliente aprova", "consegue aprovar"],
     options: [
       { id: "permissoes_quem", label: "O cliente pode mudar o preço?" },
@@ -236,7 +236,7 @@ export const ASSISTANT_NODES: Record<string, AssistantNode> = {
     id: "garantia_como",
     title: "O cliente consegue falsificar a nota?",
     answer:
-      "**Não consegue!** Toda nota tem um **código único** e um **QR Code** no final.\n\nSe alguém tentar mexer no preço ou na data no papel ou num print, quando você lê o QR Code aparece o valor e a data verdadeiros que estão salvos no sistema.",
+      "**Não consegue!** Toda nota tem um **código único** e um **QR Code** no final.\n\nSe alguém tentar mexer no papel ou num print, leia o QR Code. Digite os **4 últimos números do WhatsApp** do cliente para ver o valor verdadeiro salvo no sistema.",
     keywords: ["assinatura", "antifalsificacao", "nao falsificavel", "falsa", "falsificar"],
     options: [
       { id: "garantia_verificar", label: "Como conferir usando o celular?" },
@@ -249,7 +249,7 @@ export const ASSISTANT_NODES: Record<string, AssistantNode> = {
     id: "garantia_verificar",
     title: "Como ver se a garantia ainda vale?",
     answer:
-      "1. Abra a câmera do seu celular.\n2. Aponte para o **QR Code** no final da nota do cliente.\n3. Toque no link que aparecer.\n\nVai abrir uma tela verde dizendo **Nota autêntica**, o valor oficial e se a garantia ainda está no prazo ou já venceu!",
+      "1. Abra a câmera do seu celular.\n2. Aponte para o **QR Code** no final da nota do cliente.\n3. Toque no link que aparecer.\n\nVai abrir a tela de verificação, que mostra se a nota é **autêntica** e a situação da garantia.\n\nPara ver o nome, o item e o valor, é preciso digitar os **4 últimos números do WhatsApp** do cliente.",
     keywords: ["verificar", "escanear", "ler qr", "conferir garantia", "vale"],
     options: [
       { id: "garantia_prazo", label: "Como mudar os dias de garantia?" },
@@ -337,7 +337,7 @@ export const ASSISTANT_NODES: Record<string, AssistantNode> = {
     id: "permissoes_quem",
     title: "O cliente pode mudar o preço?",
     answer:
-      "**Nunca!** Pelo link que você manda no Zap, o cliente **só consegue ver a nota dele**, imprimir o PDF, te chamar no Zap e apertar **Aprovar orçamento**.\n\nEle **não consegue** mudar preço, nem apagar nada, nem ver os seus outros clientes.",
+      "**Nunca!** Pelo link que você manda no Zap, o cliente digita os **4 últimos números do WhatsApp** dele e **só consegue ver a nota dele**, imprimir o PDF, te chamar no Zap e apertar **Aprovar orçamento**.\n\nEle **não consegue** mudar preço, nem apagar nada, nem ver os seus outros clientes.",
     keywords: ["quem pode", "cliente ve", "cliente vê", "mudar preco", "mudar preço", "alterar"],
     options: [
       { id: "permissoes_seguranca", label: "O número do cliente fica seguro?" },
@@ -349,7 +349,7 @@ export const ASSISTANT_NODES: Record<string, AssistantNode> = {
     id: "permissoes_seguranca",
     title: "Os dados ficam seguros?",
     answer:
-      "**Sim!**\n• Só você entra na sua conta com seu e-mail e senha.\n• O telefone do cliente fica protegido e aparece tampado no link (`(11) •••••-1122`).\n• Ninguém consegue adivinhar o link de outro cliente.",
+      "**Sim!**\n• Só você entra na sua conta com seu e-mail e senha.\n• A nota completa só abre com os **4 últimos números do WhatsApp** do cliente. Quem conhece o telefone dele consegue abrir.\n• O telefone do cliente aparece tampado no link (`(11) •••••-1122`).\n• Ninguém consegue adivinhar o link de outro cliente.",
     keywords: ["criptografia", "vazamento", "senha", "telefone", "seguro", "escondido"],
     options: [
       { id: "garantia_como", label: "O cliente consegue falsificar a nota?" },

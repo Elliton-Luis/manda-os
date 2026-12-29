@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { NoteUnlockForm } from "@/components/NoteUnlockForm";
 import { fetchSharedOrder, SharedOrderRecord } from "@/lib/share";
 import {
   calculateTotal,
@@ -93,7 +94,7 @@ function VerifyWarrantyContent({
   const { order, shop } = record;
   const seal = order.warrantySeal!;
   const signer = resolveSealSigner(seal, shop);
-  const total = calculateTotal(order);
+  const openOrder = record.locked ? null : record.order;
   const isCancelled = order.status === "cancelada";
   const isQuoteOnly = order.status === "orcamento";
   const warrantyInactive = isCancelled || isQuoteOnly;
@@ -220,35 +221,39 @@ function VerifyWarrantyContent({
                 </dd>
               </div>
 
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#858081]">Cliente</dt>
-                <dd className="text-right font-medium text-[#1b191a]">
-                  {order.customerName}
-                </dd>
-              </div>
+              {openOrder && (
+                <>
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[#858081]">Cliente</dt>
+                    <dd className="text-right font-medium text-[#1b191a]">
+                      {openOrder.customerName}
+                    </dd>
+                  </div>
 
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#858081]">Item / Serviço</dt>
-                <dd className="text-right font-medium text-[#1b191a]">
-                  {order.itemTitle}
-                </dd>
-              </div>
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[#858081]">Item / Serviço</dt>
+                    <dd className="text-right font-medium text-[#1b191a]">
+                      {openOrder.itemTitle}
+                    </dd>
+                  </div>
 
-              {order.assignedTo && (
-                <div className="flex justify-between gap-4 py-2.5">
-                  <dt className="text-[#858081]">Responsável</dt>
-                  <dd className="text-right font-medium text-[#1b191a]">
-                    {order.assignedTo}
-                  </dd>
-                </div>
+                  {openOrder.assignedTo && (
+                    <div className="flex justify-between gap-4 py-2.5">
+                      <dt className="text-[#858081]">Responsável</dt>
+                      <dd className="text-right font-medium text-[#1b191a]">
+                        {openOrder.assignedTo}
+                      </dd>
+                    </div>
+                  )}
+
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[#858081]">Valor oficial</dt>
+                    <dd className="text-right font-semibold text-[#1b191a]">
+                      {formatCurrency(calculateTotal(openOrder))}
+                    </dd>
+                  </div>
+                </>
               )}
-
-              <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#858081]">Valor oficial</dt>
-                <dd className="text-right font-semibold text-[#1b191a]">
-                  {formatCurrency(total)}
-                </dd>
-              </div>
 
               <div className="flex justify-between gap-4 py-2.5">
                 <dt className="text-[#858081]">Garantia</dt>
@@ -268,13 +273,23 @@ function VerifyWarrantyContent({
             </dl>
 
             <div className="pt-2">
-              <Link
-                href={`/os/${order.shareCode || code}`}
-                className="btn-glass inline-flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium"
-              >
-                <span>Ver comprovante completo</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              {record.locked ? (
+                <NoteUnlockForm
+                  code={code}
+                  canUnlock={record.canUnlock}
+                  shopPhone={shop.phone}
+                  orderNumber={order.number}
+                  onUnlocked={setRecord}
+                />
+              ) : (
+                <Link
+                  href={`/os/${record.order.shareCode || code}`}
+                  className="btn-glass inline-flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium"
+                >
+                  <span>Ver comprovante completo</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
             </div>
           </div>
         </article>

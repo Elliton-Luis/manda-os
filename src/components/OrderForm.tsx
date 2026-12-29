@@ -243,9 +243,8 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
 
       if (loadedOrder) {
         const changes = pickChangedFields<typeof payload>(loadedOrder, payload);
-        if (Object.keys(changes).length > 0) {
-          await updateOrder(loadedOrder.id, changes);
-        }
+        // Salvar sem mudança também chama o servidor: é o que libera a nota travada.
+        await updateOrder(loadedOrder.id, changes);
         router.push(`/os/${loadedOrder.id}`);
       } else {
         const created = await createOrder(payload);

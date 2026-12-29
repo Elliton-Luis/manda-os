@@ -9,6 +9,7 @@ export function installFakeRedis() {
   const commands: Command[] = [];
   const signals: (AbortSignal | null | undefined)[] = [];
   const failures = new Map<string, RedisFailure>();
+  const counters = new Map<string, number>();
 
   process.env.UPSTASH_REDIS_REST_URL = "https://redis.invalid";
   process.env.UPSTASH_REDIS_REST_TOKEN = "token-falso";
@@ -25,10 +26,19 @@ export function installFakeRedis() {
     if (failure === "http-500") return new Response("", { status: 500 });
 
     let result: unknown = "OK";
-    if (name === "EVAL") result = 1;
+    if (name === "EVAL") {
+      const counterKey = String(command[3]);
+      result = (counters.get(counterKey) ?? 0) + 1;
+      counters.set(counterKey, result as number);
+    }
     if (name === "GET") result = store.get(key) ?? null;
     if (name === "SET") store.set(key, String(command[2]));
-    if (name === "DEL") command.slice(1).forEach((each) => store.delete(String(each)));
+    if (name === "DEL") {
+      command.slice(1).forEach((each) => {
+        store.delete(String(each));
+        counters.delete(String(each));
+      });
+    }
     return Response.json({ result });
   });
 
@@ -38,6 +48,7 @@ export function installFakeRedis() {
 
   function reset(): void {
     store.clear();
+    counters.clear();
     failures.clear();
     commands.length = 0;
     signals.length = 0;

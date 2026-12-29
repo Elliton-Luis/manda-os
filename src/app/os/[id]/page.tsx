@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -22,7 +22,6 @@ import { useOS } from "@/context/OSContext";
 import {
   ORDER_STATUS_META,
   OrderStatus,
-  PROGRESS_STEPS,
   ShopProfile,
 } from "@/types/os";
 import {
@@ -32,6 +31,7 @@ import {
   calculateInstallmentValue,
   calculateSubtotal,
   calculateTotal,
+  canSendOrderLink,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -42,11 +42,15 @@ import {
   approveSharedOrder,
   buildShortShareUrl,
   fetchSharedOrder,
+  NoteRequestError,
   SharedOrderRecord,
 } from "@/lib/share";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WarrantyBadge } from "@/components/WarrantyBadge";
 import { describeWarrantyPeriod } from "@/lib/warranty-period";
+import { LockedOrderView } from "@/components/LockedOrderView";
+import { MissingPhoneNotice } from "@/components/MissingPhoneNotice";
+import { OrderProgressBar } from "@/components/OrderProgressBar";
 
 function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -75,6 +79,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     null
   );
   const [loadingRemote, setLoadingRemote] = useState(false);
+  const [showPhoneNotice, setShowPhoneNotice] = useState(false);
+  // Descarta a leitura que começou antes de o cliente abrir ou aprovar a nota.
+  const recordVersion = useRef(0);
 
   const localOrder = getOrderById(id);
 
@@ -105,9 +112,10 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       setLoadingRemote(true);
 
       const load = async (initial = false) => {
+        const version = recordVersion.current;
         try {
           const record = await fetchSharedOrder(id);
-          if (active && record) {
+          if (active && record && version === recordVersion.current) {
             setRemoteRecord(record);
           }
         } finally {
@@ -171,8 +179,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     }
   }, [hydrated, id, localOrder, updateOrderStatus]);
 
-  const isExternalView = !localOrder && Boolean(remoteRecord);
-  const baseOrder = localOrder ?? remoteRecord?.order;
+  const openRecord = remoteRecord?.locked === false ? remoteRecord : null;
+  const isExternalView = !localOrder && Boolean(openRecord);
+  const baseOrder = localOrder ?? openRecord?.order;
   const order =
     baseOrder &&
     localOrder &&
@@ -182,15 +191,30 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       ? { ...baseOrder, photos: onDemandPhotos }
       : baseOrder;
   const shop: ShopProfile =
-    isExternalView && remoteRecord
-      ? { ...localShop, ...remoteRecord.shop }
+    isExternalView && openRecord
+      ? { ...localShop, ...openRecord.shop }
       : localShop;
 
-  if (!hydrated || (!localOrder && loadingRemote)) {
+  function applyRemoteRecord(record: SharedOrderRecord) {
+    recordVersion.current += 1;
+    setRemoteRecord(record);
+  }
+
+  if (!hydrated || (!localOrder && loadingRemote && !remoteRecord)) {
     return (
       <div className="min-h-screen px-4 py-16 text-center text-sm text-[#5c5758]">
         Carregando...
       </div>
+    );
+  }
+
+  if (!localOrder && remoteRecord?.locked) {
+    return (
+      <LockedOrderView
+        code={id}
+        record={remoteRecord}
+        onUnlocked={applyRemoteRecord}
+      />
     );
   }
 
@@ -217,7 +241,8 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   }
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const previewShortUrl = order.shareCode
+  const canSendLink = canSendOrderLink(order);
+  const previewShortUrl = canSendLink && order.shareCode
     ? buildShortShareUrl(origin, order.shareCode)
     : undefined;
   const whatsappMessage = buildWhatsAppMessage(order, shop, previewShortUrl);
@@ -248,6 +273,10 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
   async function handleCopyLink() {
     if (!order) return;
+    if (!canSendLink) {
+      setShowPhoneNotice(true);
+      return;
+    }
     setSharing(true);
     try {
       const shortUrl = await ensureShareUrl(order);
@@ -264,6 +293,10 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
   async function handleSendWhatsApp() {
     if (!order) return;
+    if (!canSendLink) {
+      setShowPhoneNotice(true);
+      return;
+    }
     setSharing(true);
     try {
       const shortUrl = await ensureShareUrl(order);
@@ -274,15 +307,29 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
     }
   }
 
+  async function approveAsCustomer(shareCode: string, seenVersion: string) {
+    try {
+      applyRemoteRecord(await approveSharedOrder(shareCode, seenVersion));
+      setActionError("");
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível aprovar o orçamento."
+      );
+      if (err instanceof NoteRequestError && err.status === 409) {
+        const fresh = await fetchSharedOrder(shareCode);
+        if (fresh) applyRemoteRecord(fresh);
+      }
+    }
+  }
+
   async function handleApprove() {
     if (!order) return;
-    if (isExternalView) {
+    if (openRecord && isExternalView) {
       setApproving(true);
       try {
-        const updated = await approveSharedOrder(order.shareCode || id);
-        if (updated) {
-          setRemoteRecord(updated);
-        }
+        await approveAsCustomer(order.shareCode || id, openRecord.updatedAt);
       } finally {
         setApproving(false);
       }
@@ -437,6 +484,12 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
           </div>
         )}
 
+        {showPhoneNotice && !canSendLink && (
+          <div className="mx-auto mt-2.5 max-w-2xl">
+            <MissingPhoneNotice orderId={order.id} />
+          </div>
+        )}
+
         {actionError && (
           <p
             role="alert"
@@ -542,21 +595,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </p>
                 )}
 
-              {order.status !== "cancelada" && (
-                <div className="mt-4 grid grid-cols-5 gap-1.5">
-                  {PROGRESS_STEPS.map((step, idx) => {
-                    const done = idx <= statusMeta.stepIndex;
-                    return (
-                      <div
-                        key={step}
-                        className={`h-1 rounded-full transition ${
-                          done ? "bg-[#201d1e]" : "bg-[#1b191a]/[0.1]"
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              )}
+              <OrderProgressBar status={order.status} />
 
               {order.status === "orcamento" && (
                 <div className="no-print mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#1b191a]/[0.04] px-4 py-3">

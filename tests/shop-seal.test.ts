@@ -6,11 +6,16 @@ import type { AuthenticatedContext } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import type { WarrantySeal } from "@/types/os";
 import { TEST_SIGNING_SECRET } from "./support/legacy-seal";
+import { openNote, CUSTOMER_PHONE, setCustomerPhone } from "./support/note-requests";
 import { jsonRequest, routeFor } from "./support/route-requests";
 import { createTemporaryDatabase, signInAs } from "./support/shop-database";
 import { insertStoredOrder, signStoredSeal } from "./support/stored-orders";
 
-vi.mock("@/lib/auth", () => ({ getAuthenticatedContext: vi.fn() }));
+vi.mock("next/headers", async () => (await import("./support/cookie-jar")).nextHeadersDouble);
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
+  getAuthenticatedContext: vi.fn(),
+}));
 
 const OLD = { name: "Loja Antiga", document: "11.111.111/0001-11" };
 const NEW_NAME = "Loja Nova";
@@ -48,6 +53,7 @@ async function insertOrder(account: AuthenticatedContext, seal?: (code: string) 
   const id = `os-${sequence}`;
   const stored = (seal ?? ((code) => signStoredSeal(code, OLD)))(shareCode);
   await insertStoredOrder({ id, shopId: account.shop.id, shareCode, seal: stored });
+  await setCustomerPhone(shareCode, CUSTOMER_PHONE);
   return { id, shareCode, seal: stored };
 }
 
@@ -60,9 +66,12 @@ async function saveShop(change: Record<string, unknown>) {
 }
 
 async function readPublic(shareCode: string) {
+  await openNote(shareCode);
   const response = await GET_PUBLIC(jsonRequest("GET"), routeFor("code", shareCode));
   expect(response.status).toBe(200);
-  return response.json();
+  const record = await response.json();
+  expect(record.locked).toBe(false);
+  return record;
 }
 
 describe("comp. 13: troca do nome ou do documento", () => {
@@ -155,7 +164,7 @@ describe("comp. 14: nota emitida antes da troca", () => {
   it("continua verificada com selo antigo e com selo novo", async () => {
     const legacy = await insertOrder(shopA);
     const created = await POST_ORDER(
-      jsonRequest("POST", { customerName: "Cliente", itemTitle: "Notebook", reportedIssue: "Não liga" }),
+      jsonRequest("POST", { customerName: "Cliente", itemTitle: "Notebook", reportedIssue: "Não liga", customerPhone: CUSTOMER_PHONE }),
     );
     const { shareCode } = (await created.json()).order;
 

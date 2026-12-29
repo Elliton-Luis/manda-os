@@ -1,14 +1,9 @@
+import type { LockedShareRecord, PublicShareRecord } from "@/lib/kv";
 import { ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 
-export interface SharedOrderRecord {
-  order: Omit<ServiceOrder, "ownerToken">;
-  shop: Pick<
-    ShopProfile,
-    "name" | "phone" | "address" | "document" | "terms" | "logoUrl"
-  >;
-  verified?: boolean;
-  updatedAt: string;
-}
+export type SharedOrderRecord = PublicShareRecord | LockedShareRecord;
+
+const OFFLINE_MESSAGE = "Sem conexão. Verifique a internet e tente novamente.";
 
 export function buildShortShareUrl(origin: string, code: string): string {
   if (!origin) return "";
@@ -66,18 +61,58 @@ export async function fetchSharedOrder(
   }
 }
 
-export async function approveSharedOrder(
-  code: string
-): Promise<SharedOrderRecord | null> {
-  try {
-    const res = await fetch(`/api/os/${encodeURIComponent(code)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "approve" }),
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as SharedOrderRecord;
-  } catch {
-    return null;
+export class NoteRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
   }
+}
+
+async function sendNoteRequest(
+  path: string,
+  method: "PATCH" | "POST",
+  payload: unknown,
+  defaultMessage: string
+): Promise<SharedOrderRecord> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error(OFFLINE_MESSAGE);
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body) {
+    throw new NoteRequestError(body?.error || defaultMessage, res.status);
+  }
+  return body as SharedOrderRecord;
+}
+
+export async function unlockSharedOrder(
+  code: string,
+  phoneLastDigits: string
+): Promise<SharedOrderRecord> {
+  return sendNoteRequest(
+    `/api/os/${encodeURIComponent(code)}/access`,
+    "POST",
+    { phoneLastDigits },
+    "Não foi possível abrir a nota."
+  );
+}
+
+export async function approveSharedOrder(
+  code: string,
+  updatedAt: string
+): Promise<SharedOrderRecord> {
+  return sendNoteRequest(
+    `/api/os/${encodeURIComponent(code)}`,
+    "PATCH",
+    { action: "approve", updatedAt },
+    "Não foi possível aprovar o orçamento."
+  );
 }

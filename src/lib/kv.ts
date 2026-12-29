@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { ServiceOrder, ShopProfile } from "@/types/os";
+import { ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 import { verifyWarrantySeal } from "@/lib/warranty";
 import { isTursoConfigured } from "@/lib/db";
 
@@ -19,9 +19,29 @@ export interface PublicShareRecord {
     ShopProfile,
     "name" | "phone" | "address" | "document" | "terms" | "logoUrl"
   >;
+  locked: false;
   verified: boolean;
   updatedAt: string;
 }
+
+export interface LockedShareRecord {
+  locked: true;
+  canUnlock: boolean;
+  order: Pick<
+    ServiceOrder,
+    "number" | "status" | "warrantyDays" | "deliveredAt"
+  > & {
+    warrantySeal?: Pick<
+      WarrantySeal,
+      "authCode" | "issuedAt" | "shopName" | "shopDocument"
+    >;
+  };
+  shop: Pick<ShopProfile, "name" | "phone" | "document" | "logoUrl">;
+  verified: boolean;
+  updatedAt: string;
+}
+
+const PHONE_PROOF_DIGITS = 4;
 
 const memoryFallback = new Map<string, StoredShareRecord>();
 const memoryRateLimit = new Map<string, { count: number; expiresAt: number }>();
@@ -90,7 +110,43 @@ export function toPublicRecord(record: StoredShareRecord): PublicShareRecord {
       customerPhone: maskPhoneForPublic(record.order.customerPhone),
     },
     shop: record.shop,
+    locked: false,
     verified,
+    updatedAt: record.updatedAt,
+  };
+}
+
+export function getPhoneLastDigits(phone: string): string | null {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length < PHONE_PROOF_DIGITS) return null;
+  return digits.slice(-PHONE_PROOF_DIGITS);
+}
+
+export function toLockedRecord(record: StoredShareRecord): LockedShareRecord {
+  const { order, shop } = record;
+  const seal = order.warrantySeal;
+  return {
+    locked: true,
+    canUnlock: getPhoneLastDigits(order.customerPhone) !== null,
+    order: {
+      number: order.number,
+      status: order.status,
+      warrantyDays: order.warrantyDays,
+      deliveredAt: order.deliveredAt,
+      warrantySeal: seal && {
+        authCode: seal.authCode,
+        issuedAt: seal.issuedAt,
+        shopName: seal.shopName,
+        shopDocument: seal.shopDocument,
+      },
+    },
+    shop: {
+      name: shop.name,
+      phone: shop.phone,
+      document: shop.document,
+      logoUrl: shop.logoUrl,
+    },
+    verified: verifyWarrantySeal(order, shop),
     updatedAt: record.updatedAt,
   };
 }
@@ -218,6 +274,10 @@ export function getClientIp(request: Request): string {
   return "unknown";
 }
 
+function rateLimitKey(bucket: string): string {
+  return `osfacil:rl:${bucket}`;
+}
+
 function checkMemoryRateLimit(
   key: string,
   limit: number,
@@ -252,7 +312,7 @@ export async function checkRateLimit(
   windowSeconds: number
 ): Promise<boolean> {
   const cfg = getRestConfig();
-  const key = `osfacil:rl:${bucket}`;
+  const key = rateLimitKey(bucket);
 
   if (!cfg) {
     return checkMemoryRateLimit(key, limit, windowSeconds);
@@ -270,6 +330,14 @@ export async function checkRateLimit(
     // Fallback para limitador em memória (nunca fail-open irrestrito)
     return checkMemoryRateLimit(key, limit, windowSeconds);
   }
+}
+
+export async function clearRateLimit(bucket: string): Promise<void> {
+  const key = rateLimitKey(bucket);
+  memoryRateLimit.delete(key);
+  if (!getRestConfig()) return;
+  // Falha ignorada: a contagem expira sozinha e não pode derrubar quem já acertou.
+  await runRedisCommand(["DEL", key]).catch(() => {});
 }
 
 export async function saveSharedOrder(

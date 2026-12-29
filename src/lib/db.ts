@@ -65,6 +65,12 @@ export async function ensureSchema(): Promise<Client> {
 
         CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
 
+        CREATE TABLE IF NOT EXISTS note_access_attempts (
+          bucket TEXT PRIMARY KEY,
+          count INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS shops (
           id TEXT PRIMARY KEY,
           user_id TEXT NOT NULL UNIQUE,

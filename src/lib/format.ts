@@ -95,6 +95,14 @@ export function sanitizePhone(phone: string): string {
   return `55${digits}`;
 }
 
+const MIN_SENDABLE_PHONE_DIGITS = 10;
+
+export function canSendOrderLink(
+  order: Pick<ServiceOrder, "customerPhone">
+): boolean {
+  return order.customerPhone.replace(/\D/g, "").length >= MIN_SENDABLE_PHONE_DIGITS;
+}
+
 export function formatPhoneInput(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
   if (digits.length === 0) return "";
@@ -131,7 +139,11 @@ export function buildWhatsAppMessage(
   ];
 
   if (publicUrl) {
-    lines.push("", publicUrl);
+    lines.push(
+      "",
+      publicUrl,
+      "Para abrir, digite os 4 últimos números do seu WhatsApp."
+    );
   }
 
   return lines.join("\n");

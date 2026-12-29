@@ -3,11 +3,16 @@ import { GET, PATCH } from "@/app/api/os/[code]/route";
 import { getDb } from "@/lib/db";
 import { deleteSharedOrder, getSharedOrder, saveSharedOrder, type StoredShareRecord } from "@/lib/kv";
 import { installFakeRedis, type RedisFailure } from "./support/fake-redis";
+import { openNote, setCustomerPhone, CUSTOMER_PHONE } from "./support/note-requests";
 import { jsonRequest, routeFor } from "./support/route-requests";
 import { createTemporaryDatabase } from "./support/shop-database";
 import { insertStoredOrder } from "./support/stored-orders";
 
-vi.mock("@/lib/auth", () => ({ getAuthenticatedContext: vi.fn() }));
+vi.mock("next/headers", async () => (await import("./support/cookie-jar")).nextHeadersDouble);
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
+  getAuthenticatedContext: vi.fn(),
+}));
 
 const CODE = "AbcdEfgh2345";
 const V1_KEY = "osfacil:v1:abcdefgh2345";
@@ -21,6 +26,8 @@ beforeAll(async () => {
   redis = installFakeRedis();
   const account = await database.createShopAccount("loja-a");
   await insertStoredOrder({ id: "os-1", shopId: account.shop.id, shareCode: CODE.toLowerCase() });
+  await setCustomerPhone(CODE, CUSTOMER_PHONE);
+  await openNote(CODE);
 });
 
 afterAll(() => {

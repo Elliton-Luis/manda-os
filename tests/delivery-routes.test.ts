@@ -4,11 +4,16 @@ import { GET as LIST_ORDERS, POST as POST_ORDER } from "@/app/api/orders/route";
 import { GET as GET_PUBLIC, PATCH as APPROVE } from "@/app/api/os/[code]/route";
 import type { AuthenticatedContext } from "@/lib/auth";
 import { TEST_SIGNING_SECRET } from "./support/legacy-seal";
+import { openNote, CUSTOMER_PHONE } from "./support/note-requests";
 import { jsonRequest, routeFor } from "./support/route-requests";
 import { createTemporaryDatabase, signInAs } from "./support/shop-database";
 import { insertStoredOrder, signStoredSeal } from "./support/stored-orders";
 
-vi.mock("@/lib/auth", () => ({ getAuthenticatedContext: vi.fn() }));
+vi.mock("next/headers", async () => (await import("./support/cookie-jar")).nextHeadersDouble);
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
+  getAuthenticatedContext: vi.fn(),
+}));
 
 const FIRST = "2026-12-10T10:00:00.000Z";
 const SECOND = "2026-12-20T10:00:00.000Z";
@@ -34,7 +39,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 async function createOrder(extra: Record<string, unknown> = {}) {
-  const body = { customerName: "Cliente", itemTitle: "Notebook", reportedIssue: "Não liga", ...extra };
+  const body = { customerName: "Cliente", itemTitle: "Notebook", reportedIssue: "Não liga", customerPhone: CUSTOMER_PHONE, ...extra };
   const response = await POST_ORDER(jsonRequest("POST", body));
   expect(response.status).toBe(201);
   return (await response.json()).order;
@@ -98,12 +103,15 @@ describe("comp. 6: delivered_at nas rotas da loja", () => {
 
     const one = await GET_ORDER(jsonRequest("GET"), routeFor("id", created.id));
     const list = await LIST_ORDERS(jsonRequest("GET", undefined, "/api/orders"));
+    await openNote(created.shareCode);
     const shared = await GET_PUBLIC(jsonRequest("GET"), routeFor("code", created.shareCode));
 
     expect((await one.json()).order.deliveredAt).toBe(FIRST);
     const listed = (await list.json()).orders.find((order: { id: string }) => order.id === created.id);
     expect(listed.deliveredAt).toBe(FIRST);
-    expect((await shared.json()).order.deliveredAt).toBe(FIRST);
+    const opened = await shared.json();
+    expect(opened.locked).toBe(false);
+    expect(opened.order.deliveredAt).toBe(FIRST);
   });
 });
 
@@ -111,6 +119,7 @@ describe("comp. 7: aprovação pública", () => {
   it("não muda delivered_at nem o selo", async () => {
     const created = await createOrder();
     const before = await storedRow(created.id);
+    await openNote(created.shareCode);
     vi.setSystemTime(new Date(SECOND));
 
     const response = await APPROVE(

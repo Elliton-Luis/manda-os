@@ -45,7 +45,7 @@ function hashSessionToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function getAuthSigningSeed(): string {
+export function getAuthSigningSeed(): string {
   const seed =
     process.env.AUTH_SIGNING_SECRET ||
     process.env.WARRANTY_SIGNING_SECRET ||
