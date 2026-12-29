@@ -21,6 +21,7 @@ export default function ConfiguracoesPage() {
   });
   const [newTech, setNewTech] = useState("");
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [showCardRates, setShowCardRates] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -76,9 +77,19 @@ export default function ConfiguracoesPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await updateShop(form);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2200);
+    setSaveError("");
+    setSaved(false);
+    try {
+      await updateShop(form);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2200);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar os dados da loja."
+      );
+    }
   }
 
   function handleReset() {
@@ -414,6 +425,15 @@ export default function ConfiguracoesPage() {
               </div>
             )}
           </section>
+
+          {saveError && (
+            <p
+              role="alert"
+              className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]"
+            >
+              {saveError}
+            </p>
+          )}
 
           <div className="flex items-center justify-between gap-3 pt-2">
             {user ? (

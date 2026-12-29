@@ -65,6 +65,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [showActions, setShowActions] = useState(false);
   const [showMessagePreview, setShowMessagePreview] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
@@ -152,7 +153,8 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
         if (document.visibilityState !== "visible") return;
         void fetchSharedOrder(shareCode).then((record) => {
           if (record?.order.status === "aprovada") {
-            void updateOrderStatus(localOrder.id, "aprovada");
+            // Falha ignorada: a próxima verificação tenta de novo.
+            updateOrderStatus(localOrder.id, "aprovada").catch(() => {});
           }
         });
       };
@@ -232,6 +234,17 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const installmentValue = calculateInstallmentValue(order);
   const statusMeta = ORDER_STATUS_META[order.status];
 
+  async function runOrderAction(action: () => Promise<void>) {
+    try {
+      await action();
+      setActionError("");
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Não foi possível salvar a OS."
+      );
+    }
+  }
+
   async function handleCopyLink() {
     if (!order) return;
     setSharing(true);
@@ -274,7 +287,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       }
       return;
     }
-    updateOrderStatus(order.id, "aprovada");
+    await runOrderAction(() => updateOrderStatus(order.id, "aprovada"));
   }
 
   return (
@@ -355,7 +368,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                 aria-label="Alterar status"
                 value={order.status}
                 onChange={(e) =>
-                  updateOrderStatus(order.id, e.target.value as OrderStatus)
+                  runOrderAction(() =>
+                    updateOrderStatus(order.id, e.target.value as OrderStatus)
+                  )
                 }
                 className="glass-input rounded-lg px-3.5 py-1.5 text-xs font-medium"
               >
@@ -368,7 +383,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
               <button
                 type="button"
-                onClick={() => toggleOrderPaid(order.id)}
+                onClick={() => runOrderAction(() => toggleOrderPaid(order.id))}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                   order.paid ? "btn-ink" : "btn-glass"
                 }`}
@@ -419,6 +434,15 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
               </pre>
             )}
           </div>
+        )}
+
+        {actionError && (
+          <p
+            role="alert"
+            className="mx-auto mt-2.5 max-w-2xl rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]"
+          >
+            {actionError}
+          </p>
         )}
       </div>
 
@@ -558,7 +582,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => updateOrderStatus(order.id, "em_andamento")}
+                      onClick={() =>
+                        runOrderAction(() => updateOrderStatus(order.id, "em_andamento"))
+                      }
                       className="btn-glass inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
                     >
                       <Play className="h-3.5 w-3.5" />
@@ -566,7 +592,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => updateOrderStatus(order.id, "pronta")}
+                      onClick={() =>
+                        runOrderAction(() => updateOrderStatus(order.id, "pronta"))
+                      }
                       className="btn-ink inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
@@ -583,7 +611,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => updateOrderStatus(order.id, "pronta")}
+                    onClick={() =>
+                      runOrderAction(() => updateOrderStatus(order.id, "pronta"))
+                    }
                     className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -599,7 +629,9 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => updateOrderStatus(order.id, "entregue")}
+                    onClick={() =>
+                      runOrderAction(() => updateOrderStatus(order.id, "entregue"))
+                    }
                     className="btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
                   >
                     <PackageCheck className="h-3.5 w-3.5" />

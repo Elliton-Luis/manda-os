@@ -22,6 +22,7 @@ import {
   formatFileSize,
   uploadCompressedImage,
 } from "@/lib/image-compress";
+import { pickChangedFields } from "@/lib/order-changes";
 import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 import { CameraCaptureModal } from "@/components/CameraCaptureModal";
 
@@ -48,6 +49,8 @@ function createEmptyItem(): OrderItem {
 export function OrderForm({ existingOrder }: OrderFormProps) {
   const router = useRouter();
   const { shop, createOrder, updateOrder, deleteOrder } = useOS();
+  // A OS como estava ao abrir: a lista pode mudar durante a edição.
+  const [loadedOrder] = useState(existingOrder);
 
   const [customerName, setCustomerName] = useState(
     existingOrder?.customerName ?? ""
@@ -92,9 +95,9 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   );
 
   const technicians = shop.technicians?.length ? shop.technicians : [];
-  const defaultAssignee =
-    existingOrder?.assignedTo ??
-    (technicians.length >= 1 ? technicians[0] : "");
+  const defaultAssignee = existingOrder
+    ? existingOrder.assignedTo ?? ""
+    : technicians[0] ?? "";
 
   const [assignedTo, setAssignedTo] = useState(defaultAssignee);
   const [editingAssignee, setEditingAssignee] = useState(false);
@@ -107,6 +110,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
   const [submitError, setSubmitError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   const total = calculateTotal({
     items,
@@ -237,9 +241,12 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         items: cleanedItems,
       };
 
-      if (existingOrder) {
-        await updateOrder(existingOrder.id, payload);
-        router.push(`/os/${existingOrder.id}`);
+      if (loadedOrder) {
+        const changes = pickChangedFields<typeof payload>(loadedOrder, payload);
+        if (Object.keys(changes).length > 0) {
+          await updateOrder(loadedOrder.id, changes);
+        }
+        router.push(`/os/${loadedOrder.id}`);
       } else {
         const created = await createOrder(payload);
         router.push(`/os/${created.id}?criada=1`);
@@ -260,8 +267,15 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         `Deseja excluir a OS #${existingOrder.number}?`
       )
     ) {
-      await deleteOrder(existingOrder.id);
-      router.push("/app");
+      setDeleteError("");
+      try {
+        await deleteOrder(existingOrder.id);
+        router.push("/app");
+      } catch (err) {
+        setDeleteError(
+          err instanceof Error ? err.message : "Não foi possível excluir a OS."
+        );
+      }
     }
   }
 
@@ -287,6 +301,15 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
           </button>
         )}
       </div>
+
+      {deleteError && (
+        <p
+          role="alert"
+          className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]"
+        >
+          {deleteError}
+        </p>
+      )}
 
       <h1 className="px-1 text-2xl font-semibold tracking-tight text-[#1b191a]">
         {existingOrder
@@ -782,7 +805,10 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       </section>
 
       {submitError && (
-        <p className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]">
+        <p
+          role="alert"
+          className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]"
+        >
           {submitError}
         </p>
       )}

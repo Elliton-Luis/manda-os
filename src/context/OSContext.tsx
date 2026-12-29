@@ -11,6 +11,11 @@ import { OrderStatus, ServiceOrder, ShopProfile } from "@/types/os";
 import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
 import { DEMO_NICHES, DemoNicheKey } from "@/lib/demo-seeds";
 import { buildShortShareUrl, publishSharedOrder } from "@/lib/share";
+import {
+  sendOrderDeletion,
+  sendOrderUpdate,
+  sendShopUpdate,
+} from "@/lib/order-requests";
 
 const STORAGE_KEYS = {
   orders: "os-facil:v1:orders",
@@ -249,15 +254,8 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
 
   async function updateOrder(id: string, input: Partial<NewOrderInput>) {
     if (isCloudMode) {
-      const res = await fetch(`/api/orders/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { order: ServiceOrder };
-        setOrders((prev) => prev.map((o) => (o.id === id ? data.order : o)));
-      }
+      const saved = await sendOrderUpdate(id, input);
+      setOrders((prev) => prev.map((o) => (o.id === id ? saved : o)));
       return;
     }
 
@@ -285,20 +283,19 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   async function toggleOrderPaid(id: string, paymentMethod?: string) {
     const target = orders.find((o) => o.id === id);
     if (!target) return;
-    const nextPaid = !target.paid;
+    if (target.paid) {
+      await updateOrder(id, { paid: false });
+      return;
+    }
     await updateOrder(id, {
-      paid: nextPaid,
-      paymentMethod: nextPaid
-        ? paymentMethod || target.paymentMethod || "PIX"
-        : undefined,
+      paid: true,
+      paymentMethod: paymentMethod || target.paymentMethod || "PIX",
     });
   }
 
   async function deleteOrder(id: string) {
     if (isCloudMode) {
-      await fetch(`/api/orders/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      await sendOrderDeletion(id);
     }
     setOrders((prev) => prev.filter((order) => order.id !== id));
   }
@@ -340,16 +337,8 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
 
   async function updateShop(profile: ShopProfile) {
     if (isCloudMode) {
-      const res = await fetch("/api/shop", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profile),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { shop: ShopProfile };
-        setShop(data.shop);
-        return;
-      }
+      setShop(await sendShopUpdate(profile));
+      return;
     }
     setShop(profile);
   }

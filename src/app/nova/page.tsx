@@ -18,7 +18,7 @@ export default function NovaOSPage() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-6 sm:px-6">
-        <OrderForm />
+        <OrderForm key={router.bfcacheId} />
       </main>
     </div>
   );
