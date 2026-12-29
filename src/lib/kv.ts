@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { ServiceOrder, ShopProfile } from "@/types/os";
 import { verifyWarrantySeal } from "@/lib/warranty";
+import { isTursoConfigured } from "@/lib/db";
 
 export interface StoredShareRecord {
   order: Omit<ServiceOrder, "ownerToken">;
@@ -25,6 +26,13 @@ export interface PublicShareRecord {
 const memoryFallback = new Map<string, StoredShareRecord>();
 const memoryRateLimit = new Map<string, { count: number; expiresAt: number }>();
 const MAX_MEMORY_ENTRIES = 5000;
+const REDIS_TIMEOUT_MS = 2000;
+
+// Sem banco, o Redis é o único armazenamento. Com banco, é só um cache curto.
+const STORE_KEY_PREFIX = "osfacil:v1:";
+const STORE_TTL_SECONDS = 180 * 24 * 60 * 60;
+const CACHE_KEY_PREFIX = "osfacil:v2:";
+const CACHE_TTL_SECONDS = 60;
 
 const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 
@@ -127,7 +135,8 @@ function getRestConfig(): { url: string; token: string; source: string } | null 
 }
 
 function keyFor(code: string): string {
-  return `osfacil:v1:${code.toLowerCase()}`;
+  const prefix = isTursoConfigured() ? CACHE_KEY_PREFIX : STORE_KEY_PREFIX;
+  return `${prefix}${code.toLowerCase()}`;
 }
 
 async function runRedisCommand(args: (string | number)[]) {
@@ -142,6 +151,7 @@ async function runRedisCommand(args: (string | number)[]) {
     },
     body: JSON.stringify(args),
     cache: "no-store",
+    signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -276,6 +286,7 @@ export async function saveSharedOrder(
 
   const cfg = getRestConfig();
   if (!cfg) {
+    if (isTursoConfigured()) return { persistent: false };
     if (memoryFallback.size >= MAX_MEMORY_ENTRIES) {
       memoryFallback.clear();
     }
@@ -288,7 +299,7 @@ export async function saveSharedOrder(
     keyFor(code),
     JSON.stringify(safeRecord),
     "EX",
-    15552000,
+    isTursoConfigured() ? CACHE_TTL_SECONDS : STORE_TTL_SECONDS,
   ]);
   return { persistent: true };
 }
@@ -298,10 +309,15 @@ export async function getSharedOrder(
 ): Promise<StoredShareRecord | null> {
   const cfg = getRestConfig();
   if (!cfg) {
+    if (isTursoConfigured()) return null;
     return memoryFallback.get(keyFor(code)) ?? null;
   }
 
-  const raw = await runRedisCommand(["GET", keyFor(code)]);
+  const raw = await runRedisCommand(["GET", keyFor(code)]).catch((error) => {
+    // Com o banco, a falha do cache só leva a leitura para o banco.
+    if (!isTursoConfigured()) throw error;
+    return null;
+  });
   if (!raw || typeof raw !== "string") return null;
 
   try {
@@ -313,14 +329,17 @@ export async function getSharedOrder(
 
 export async function deleteSharedOrder(code: string): Promise<void> {
   if (!code) return;
+  const keys = [STORE_KEY_PREFIX, CACHE_KEY_PREFIX].map(
+    (prefix) => `${prefix}${code.toLowerCase()}`
+  );
   const cfg = getRestConfig();
   if (!cfg) {
-    memoryFallback.delete(keyFor(code));
+    keys.forEach((key) => memoryFallback.delete(key));
     return;
   }
 
   try {
-    await runRedisCommand(["DEL", keyFor(code)]);
+    await runRedisCommand(["DEL", ...keys]);
   } catch {
     // ignora erro de rede na limpeza
   }

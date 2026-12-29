@@ -14,7 +14,8 @@ import {
   hashToken,
   saveSharedOrder,
 } from "@/lib/kv";
-import { createWarrantySeal } from "@/lib/warranty";
+import { resealWarranty } from "@/lib/warranty";
+import { resolveDeliveredAt } from "@/lib/warranty-period";
 import { encryptPii } from "@/lib/crypto";
 import { deleteFromR2ByUrl } from "@/lib/r2";
 import {
@@ -196,6 +197,12 @@ export async function PATCH(
       createdAt: current.createdAt,
       updatedAt: nowIso,
       status: nextStatus,
+      deliveredAt: resolveDeliveredAt({
+        previousStatus: current.status,
+        previousDeliveredAt: current.deliveredAt,
+        nextStatus,
+        nowIso,
+      }),
       customerName:
         body.customerName !== undefined
           ? clampStr(body.customerName, 80) || current.customerName
@@ -248,10 +255,10 @@ export async function PATCH(
           : current.photos,
     };
 
-    const warrantySeal = createWarrantySeal(
+    const warrantySeal = resealWarranty(
       orderBase,
       auth.shop,
-      current.warrantySeal?.issuedAt || current.createdAt
+      current.warrantySeal
     );
     const updatedOrder: ServiceOrder = { ...orderBase, warrantySeal };
 
@@ -264,7 +271,8 @@ export async function PATCH(
             warranty_days = ?, paid = ?, payment_method = ?,
             installments = ?, card_fee_percent = ?,
             assigned_to = ?, estimated_delivery = ?,
-            warranty_seal_json = ?, photos_json = ?, updated_at = ?
+            warranty_seal_json = ?, photos_json = ?, updated_at = ?,
+            delivered_at = ?
         WHERE id = ? AND shop_id = ?
       `,
       args: [
@@ -287,6 +295,7 @@ export async function PATCH(
         JSON.stringify(warrantySeal),
         "[]",
         nowIso,
+        updatedOrder.deliveredAt ?? null,
         id,
         auth.shop.id,
       ],

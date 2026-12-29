@@ -7,7 +7,7 @@ export function formatCurrency(value: number): string {
   }).format(value || 0);
 }
 
-export function formatDate(isoDate?: string): string {
+export function formatDate(isoDate?: string, timeZone?: string): string {
   if (!isoDate) return "—";
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
@@ -15,6 +15,7 @@ export function formatDate(isoDate?: string): string {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
+    timeZone,
   }).format(date);
 }
 

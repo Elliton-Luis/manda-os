@@ -3,6 +3,7 @@ import { ensureSchema, rowToShop } from "@/lib/db";
 import { getAuthenticatedContext } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/kv";
 import { deleteFromR2ByUrl } from "@/lib/r2";
+import { buildSealSignerStatements } from "@/lib/shop-seals";
 import {
   isSameOriginRequest,
   readJsonWithLimit,
@@ -97,7 +98,13 @@ export async function PUT(request: Request) {
     const nowIso = new Date().toISOString();
     const previousLogoUrl = auth.shop.logoUrl;
 
-    await db.execute({
+    const signerChanged =
+      name !== auth.shop.name || document !== auth.shop.document;
+    const sealStatements = signerChanged
+      ? await buildSealSignerStatements(db, auth.shop.id, auth.shop)
+      : [];
+
+    const shopStatement = {
       sql: `
         UPDATE shops
         SET name = ?, tagline = ?, phone = ?, address = ?, document = ?,
@@ -120,7 +127,8 @@ export async function PUT(request: Request) {
         auth.shop.id,
         auth.user.id,
       ],
-    });
+    };
+    await db.batch([shopStatement, ...sealStatements], "write");
 
     const updated = await db.execute({
       sql: "SELECT * FROM shops WHERE id = ? LIMIT 1",

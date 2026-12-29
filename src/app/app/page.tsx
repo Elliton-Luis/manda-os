@@ -42,7 +42,8 @@ const PAGE_SIZE = 10;
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { orders, shop, ensureShareUrl, needsAuth } = useOS();
+  const { orders, shop, ensureShareUrl, needsAuth, ordersIncomplete } =
+    useOS();
 
   useEffect(() => {
     if (needsAuth) {
@@ -253,6 +254,15 @@ export default function DashboardPage() {
             />
           </button>
         </div>
+
+        {ordersIncomplete && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg bg-[#f5e6e8]/85 px-3.5 py-2.5 text-xs font-medium text-[#7d434a]"
+          >
+            Não foi possível carregar todas as ordens. Atualize a página.
+          </p>
+        )}
 
         {/* Resumo expansível (escondido por padrão) */}
         {showSummary && (

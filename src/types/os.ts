@@ -18,6 +18,8 @@ export interface WarrantySeal {
   signature: string;
   issuedAt: string;
   expiresAt?: string;
+  shopName?: string;
+  shopDocument?: string;
 }
 
 export interface ServiceOrder {
@@ -29,6 +31,7 @@ export interface ServiceOrder {
   createdAt: string;
   updatedAt: string;
   estimatedDelivery?: string;
+  deliveredAt?: string;
   status: OrderStatus;
   customerName: string;
   customerPhone: string;

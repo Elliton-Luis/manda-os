@@ -58,6 +58,39 @@ function markClearedFields(changes: OrderChanges) {
   );
 }
 
+interface OrdersPage {
+  orders: ServiceOrder[];
+  nextCursor: string | null;
+}
+
+async function fetchOrdersPage(
+  cursor: string | null
+): Promise<OrdersPage | null> {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  const response = await fetch(`/api/orders${query}`, { cache: "no-store" });
+  if (!response.ok) return null;
+  return (await response.json()) as OrdersPage;
+}
+
+/** Lê todas as páginas; se uma página depois da primeira falhar, devolve as já lidas. */
+export async function fetchAllOrders(): Promise<{
+  orders: ServiceOrder[];
+  incomplete: boolean;
+}> {
+  const firstPage = await fetchOrdersPage(null);
+  if (!firstPage) return { orders: [], incomplete: false };
+
+  const orders = [...(firstPage.orders || [])];
+  let cursor = firstPage.nextCursor;
+  while (cursor) {
+    const page = await fetchOrdersPage(cursor).catch(() => null);
+    if (!page) return { orders, incomplete: true };
+    orders.push(...page.orders);
+    cursor = page.nextCursor;
+  }
+  return { orders, incomplete: false };
+}
+
 export async function sendOrderUpdate(
   orderId: string,
   changes: OrderChanges

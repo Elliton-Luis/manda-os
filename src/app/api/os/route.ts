@@ -17,8 +17,9 @@ import {
   OrderStatus,
   ServiceOrder,
   ShopProfile,
+  WarrantySeal,
 } from "@/types/os";
-import { createWarrantySeal } from "@/lib/warranty";
+import { resealWarranty } from "@/lib/warranty";
 import {
   readJsonWithLimit,
   sanitizeMediaUrl,
@@ -41,6 +42,16 @@ function clampNum(val: unknown, min: number, max: number): number {
 
 function isValidCode(code?: string): code is string {
   return Boolean(code && /^[a-z0-9_-]{8,16}$/i.test(code));
+}
+
+function sanitizeDeliveredAt(
+  value: unknown,
+  status: OrderStatus
+): string | undefined {
+  if (status !== "entregue" || typeof value !== "string") return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString() === value ? value : undefined;
 }
 
 function sanitizeItems(raw: unknown): OrderItem[] {
@@ -112,6 +123,7 @@ export async function POST(request: Request) {
     let ownerTokenToReturn: string | undefined;
     let ownerTokenHash: string;
     let issuedAt: string;
+    let previousSeal: WarrantySeal | undefined;
 
     if (code) {
       const existing = await getSharedOrder(code);
@@ -123,7 +135,8 @@ export async function POST(request: Request) {
           );
         }
         ownerTokenHash = existing.ownerTokenHash;
-        issuedAt = existing.order.warrantySeal?.issuedAt || existing.order.createdAt;
+        previousSeal = existing.order.warrantySeal;
+        issuedAt = previousSeal?.issuedAt || existing.order.createdAt;
       } else {
         code = generateSecureCode(12);
         ownerTokenToReturn = generateOwnerToken();
@@ -160,6 +173,7 @@ export async function POST(request: Request) {
       updatedAt: new Date().toISOString(),
       estimatedDelivery: clampStr(rawOrder.estimatedDelivery, 20) || undefined,
       status: safeStatus,
+      deliveredAt: sanitizeDeliveredAt(rawOrder.deliveredAt, safeStatus),
       customerName: clampStr(rawOrder.customerName, 80),
       customerPhone: clampStr(rawOrder.customerPhone, 20),
       itemTitle: clampStr(rawOrder.itemTitle, 100),
@@ -183,7 +197,7 @@ export async function POST(request: Request) {
       photos: photos.length > 0 ? photos : undefined,
     };
 
-    const warrantySeal = createWarrantySeal(cleanOrderBase, cleanShop, issuedAt);
+    const warrantySeal = resealWarranty(cleanOrderBase, cleanShop, previousSeal);
 
     const cleanOrder: Omit<ServiceOrder, "ownerToken"> = {
       ...cleanOrderBase,

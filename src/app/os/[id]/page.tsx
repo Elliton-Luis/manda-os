@@ -46,6 +46,7 @@ import {
 } from "@/lib/share";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WarrantyBadge } from "@/components/WarrantyBadge";
+import { describeWarrantyPeriod } from "@/lib/warranty-period";
 
 function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -819,11 +820,13 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
 
             {/* Rodapé discreto + Selo de Garantia não falsificável */}
             <footer className="print-footer border-t border-[#1b191a]/[0.07] pt-4 text-xs text-[#5c5758]">
-              {order.warrantyDays > 0 && (
-                <p className="font-medium text-[#454142]">
-                  Garantia de {order.warrantyDays} dias
-                </p>
-              )}
+              {/* Com selo e link, o WarrantyBadge já mostra o prazo. */}
+              {(!order.warrantySeal || !order.shareCode) &&
+                order.warrantyDays > 0 && (
+                  <p className="font-medium text-[#454142]">
+                    {describeWarrantyPeriod(order)}
+                  </p>
+                )}
               {shop.terms && (
                 <p className="mt-1 leading-relaxed text-[#858081]">
                   {shop.terms}

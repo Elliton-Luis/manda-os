@@ -29,6 +29,16 @@ export function getDb(): Client | null {
   return cachedClient;
 }
 
+// Todas as colunas da OS, menos as fotos.
+export const ORDER_SUMMARY_COLUMNS = `
+  id, shop_id, share_code, number, status,
+  customer_name, customer_phone, item_title, item_details,
+  reported_issue, technical_notes, items_json, discount,
+  warranty_days, paid, payment_method, installments, card_fee_percent,
+  assigned_to, estimated_delivery, delivered_at, warranty_seal_json,
+  created_at, updated_at
+`;
+
 export async function ensureSchema(): Promise<Client> {
   const db = getDb();
   if (!db) {
@@ -97,6 +107,7 @@ export async function ensureSchema(): Promise<Client> {
           card_fee_percent REAL,
           assigned_to TEXT,
           estimated_delivery TEXT,
+          delivered_at TEXT,
           warranty_seal_json TEXT,
           photos_json TEXT NOT NULL DEFAULT '[]',
           created_at TEXT NOT NULL,
@@ -206,6 +217,13 @@ export async function ensureSchema(): Promise<Client> {
       try {
         await db.execute(
           "ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved'"
+        );
+      } catch {
+        // coluna já existe
+      }
+      try {
+        await db.execute(
+          "ALTER TABLE service_orders ADD COLUMN delivered_at TEXT"
         );
       } catch {
         // coluna já existe
@@ -446,6 +464,7 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
     estimatedDelivery: row.estimated_delivery
       ? String(row.estimated_delivery)
       : undefined,
+    deliveredAt: row.delivered_at ? String(row.delivered_at) : undefined,
     photos: photos.length > 0 ? photos : undefined,
     warrantySeal,
     createdAt: String(row.created_at),

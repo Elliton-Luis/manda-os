@@ -13,10 +13,14 @@ export function signInAs(account: AuthenticatedContext): void {
   vi.mocked(getAuthenticatedContext).mockResolvedValue(account);
 }
 
-export async function createTemporaryDatabase() {
+export function removeRealServiceVariables(): void {
   for (const name of Object.keys(process.env)) {
     if (REAL_SERVICE_VARIABLES.test(name)) delete process.env[name];
   }
+}
+
+export async function createTemporaryDatabase() {
+  removeRealServiceVariables();
   const folder = mkdtempSync(join(tmpdir(), "mandaos-test-"));
   process.env.TURSO_DATABASE_URL = `file:${join(folder, "test.db").replace(/\\/g, "/")}`;
   const db = await ensureSchema();

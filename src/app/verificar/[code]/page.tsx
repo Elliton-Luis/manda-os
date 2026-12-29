@@ -12,10 +12,14 @@ import { fetchSharedOrder, SharedOrderRecord } from "@/lib/share";
 import {
   calculateTotal,
   formatCurrency,
-  formatDate,
   formatDateTime,
   formatOrderNumber,
 } from "@/lib/format";
+import { resolveSealSigner } from "@/lib/seal-signer";
+import {
+  describeWarrantyPeriod,
+  isWarrantyExpired,
+} from "@/lib/warranty-period";
 
 function VerifyWarrantyContent({
   params,
@@ -88,13 +92,12 @@ function VerifyWarrantyContent({
 
   const { order, shop } = record;
   const seal = order.warrantySeal!;
+  const signer = resolveSealSigner(seal, shop);
   const total = calculateTotal(order);
   const isCancelled = order.status === "cancelada";
   const isQuoteOnly = order.status === "orcamento";
   const warrantyInactive = isCancelled || isQuoteOnly;
-  const isExpired = seal.expiresAt
-    ? new Date(seal.expiresAt).getTime() < Date.now()
-    : false;
+  const isExpired = isWarrantyExpired(order);
 
   return (
     <div className="min-h-screen px-4 py-10 sm:px-6">
@@ -171,29 +174,21 @@ function VerifyWarrantyContent({
                 </p>
               </div>
 
-              {isCancelled ? (
-                <span className="rounded-md bg-[#f5e6e8] px-2.5 py-1 text-xs font-medium text-[#7d434a]">
-                  Garantia cancelada
-                </span>
-              ) : isQuoteOnly ? (
+              {isQuoteOnly ? (
                 <span className="rounded-md bg-[#f4ebd9] px-2.5 py-1 text-xs font-medium text-[#7a5d2e]">
                   Aguardando aprovação
                 </span>
-              ) : seal.expiresAt ? (
+              ) : (
                 <span
                   className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                    isExpired
+                    isCancelled || isExpired
                       ? "bg-[#f5e6e8] text-[#7d434a]"
-                      : "bg-[#e2f1e8] text-[#285e40]"
+                      : order.warrantyDays > 0
+                        ? "bg-[#e2f1e8] text-[#285e40]"
+                        : "bg-[#1b191a]/[0.06] text-[#454142]"
                   }`}
                 >
-                  {isExpired
-                    ? `Expirada em ${formatDate(seal.expiresAt)}`
-                    : `Garantia válida até ${formatDate(seal.expiresAt)}`}
-                </span>
-              ) : (
-                <span className="rounded-md bg-[#1b191a]/[0.06] px-2.5 py-1 text-xs font-medium text-[#454142]">
-                  Sem prazo de garantia
+                  {describeWarrantyPeriod(order)}
                 </span>
               )}
             </div>
@@ -209,10 +204,10 @@ function VerifyWarrantyContent({
               <div className="flex justify-between gap-4 py-2.5">
                 <dt className="text-[#858081]">Estabelecimento</dt>
                 <dd className="text-right font-medium text-[#1b191a]">
-                  {shop.name}
-                  {shop.document && (
+                  {signer.name}
+                  {signer.document && (
                     <span className="block text-[11px] font-normal text-[#858081]">
-                      {shop.document}
+                      {signer.document}
                     </span>
                   )}
                 </dd>

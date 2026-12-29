@@ -11,7 +11,9 @@ import { OrderStatus, ServiceOrder, ShopProfile } from "@/types/os";
 import { DEFAULT_SHOP, SEED_ORDERS } from "@/lib/seed";
 import { DEMO_NICHES, DemoNicheKey } from "@/lib/demo-seeds";
 import { buildShortShareUrl, publishSharedOrder } from "@/lib/share";
+import { resolveDeliveredAt } from "@/lib/warranty-period";
 import {
+  fetchAllOrders,
   sendOrderDeletion,
   sendOrderUpdate,
   sendShopUpdate,
@@ -37,6 +39,7 @@ interface OSContextValue {
   orders: ServiceOrder[];
   shop: ShopProfile;
   hydrated: boolean;
+  ordersIncomplete: boolean;
   dbConfigured: boolean;
   demoEnabled: boolean;
   pendingApproval: boolean;
@@ -63,6 +66,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   const [shop, setShop] = useState<ShopProfile>(DEFAULT_SHOP);
   const [nextNumber, setNextNumber] = useState<number>(1005);
   const [hydrated, setHydrated] = useState(false);
+  const [ordersIncomplete, setOrdersIncomplete] = useState(false);
   const [dbConfigured, setDbConfigured] = useState(false);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [pendingApproval, setPendingApproval] = useState(false);
@@ -122,15 +126,9 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
 
       if (data.dbConfigured && data.user) {
         if (data.shop) setShop({ ...DEFAULT_SHOP, ...data.shop });
-        const ordersRes = await fetch("/api/orders", { cache: "no-store" });
-        if (ordersRes.ok) {
-          const ordersData = (await ordersRes.json()) as {
-            orders: ServiceOrder[];
-          };
-          setOrders(ordersData.orders || []);
-        } else {
-          setOrders([]);
-        }
+        const loaded = await fetchAllOrders();
+        setOrders(loaded.orders);
+        setOrdersIncomplete(loaded.incomplete);
       } else if (!data.dbConfigured) {
         loadLocalData();
       } else {
@@ -245,6 +243,12 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
       number: num,
       createdAt: nowIso,
       updatedAt: nowIso,
+      deliveredAt: resolveDeliveredAt({
+        previousStatus: undefined,
+        previousDeliveredAt: undefined,
+        nextStatus: input.status,
+        nowIso,
+      }),
     };
     setOrders((prev) => [newOrder, ...prev]);
     setNextNumber((prev) => prev + 1);
@@ -268,6 +272,12 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
           ...input,
           updatedAt: nowIso,
         };
+        updated.deliveredAt = resolveDeliveredAt({
+          previousStatus: order.status,
+          previousDeliveredAt: order.deliveredAt,
+          nextStatus: updated.status,
+          nowIso,
+        });
         if (updated.shareCode && updated.ownerToken) {
           syncLocalOrderInBackground(updated, shop);
         }
@@ -347,6 +357,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setOrders([]);
+    setOrdersIncomplete(false);
   }
 
   function loadLocalDemoNiche(niche: DemoNicheKey) {
@@ -381,6 +392,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
         orders,
         shop,
         hydrated,
+        ordersIncomplete,
         dbConfigured,
         demoEnabled,
         pendingApproval,

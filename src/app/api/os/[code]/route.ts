@@ -24,19 +24,27 @@ async function loadFromTursoByCode(
   if (!isTursoConfigured()) return null;
   try {
     const db = await ensureSchema();
-    const res = await db.execute({
-      sql: "SELECT * FROM service_orders WHERE share_code = ? LIMIT 1",
-      args: [code.toLowerCase()],
-    });
-    if (res.rows.length === 0) return null;
+    // Uma transação só: a troca do nome da loja não mistura dados novos e antigos.
+    const [res, shopRes] = await db.batch(
+      [
+        {
+          sql: "SELECT * FROM service_orders WHERE share_code = ? LIMIT 1",
+          args: [code.toLowerCase()],
+        },
+        {
+          sql: `
+            SELECT * FROM shops
+            WHERE id = (SELECT shop_id FROM service_orders WHERE share_code = ?)
+            LIMIT 1
+          `,
+          args: [code.toLowerCase()],
+        },
+      ],
+      "read"
+    );
+    if (res.rows.length === 0 || shopRes.rows.length === 0) return null;
 
     const orderRow = res.rows[0] as unknown as Record<string, unknown>;
-    const shopId = String(orderRow.shop_id);
-    const shopRes = await db.execute({
-      sql: "SELECT * FROM shops WHERE id = ? LIMIT 1",
-      args: [shopId],
-    });
-    if (shopRes.rows.length === 0) return null;
 
     const orderBase = rowToOrder(orderRow);
     const photos = await getOrderPhotos(orderBase.id, orderRow.photos_json);
@@ -187,7 +195,10 @@ export async function PATCH(
       updatedAt: nowIso,
     };
 
-    await saveSharedOrder(code, updated);
+    await saveSharedOrder(code, updated).catch((error) => {
+      // Com o banco, a aprovação já foi gravada: o cache é descartável.
+      if (!isTursoConfigured()) throw error;
+    });
     return NextResponse.json(toPublicRecord(updated));
   } catch (error) {
     console.error("PATCH /api/os/[code] error:", error);

@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { ensureSchema, replaceOrderPhotos, rowToOrder } from "@/lib/db";
+import { ensureSchema, replaceOrderPhotos } from "@/lib/db";
+import { decodeOrderCursor, listOrdersPage } from "@/lib/order-pagination";
+import { resolveDeliveredAt } from "@/lib/warranty-period";
 import { getAuthenticatedContext } from "@/lib/auth";
 import {
   checkRateLimit,
@@ -62,30 +64,16 @@ export async function GET(request: Request) {
     );
   }
 
+  const cursor = new URL(request.url).searchParams.get("cursor");
+  const after = cursor ? decodeOrderCursor(cursor) : null;
+  if (cursor && !after) {
+    return NextResponse.json({ error: "Paginação inválida." }, { status: 400 });
+  }
+
   try {
     const db = await ensureSchema();
-    // Listagem leve: NÃO lê photos_json nem order_photos (fotos são carregadas sob demanda ao abrir 1 OS)
-    const res = await db.execute({
-      sql: `
-        SELECT
-          id, shop_id, share_code, number, status,
-          customer_name, customer_phone, item_title, item_details,
-          reported_issue, technical_notes, items_json, discount,
-          warranty_days, paid, payment_method, installments, card_fee_percent,
-          assigned_to, estimated_delivery, warranty_seal_json,
-          created_at, updated_at
-        FROM service_orders
-        WHERE shop_id = ?
-        ORDER BY created_at DESC
-        LIMIT 500
-      `,
-      args: [auth.shop.id],
-    });
-
-    const orders = res.rows.map((r) =>
-      rowToOrder(r as unknown as Record<string, unknown>)
-    );
-    return NextResponse.json({ orders });
+    // Listagem leve: as fotos são carregadas sob demanda ao abrir 1 OS
+    return NextResponse.json(await listOrdersPage(db, auth.shop.id, after));
   } catch (error) {
     console.error("GET /api/orders error:", error);
     return NextResponse.json(
@@ -184,6 +172,12 @@ export async function POST(request: Request) {
     const assignedTo = clampStr(body.assignedTo, 60) || undefined;
     const estimatedDelivery = clampStr(body.estimatedDelivery, 20) || undefined;
     const photos = sanitizePhotosArray(body.photos, auth.shop.id);
+    const deliveredAt = resolveDeliveredAt({
+      previousStatus: undefined,
+      previousDeliveredAt: undefined,
+      nextStatus: status,
+      nowIso,
+    });
 
     const orderBase: Omit<ServiceOrder, "ownerToken" | "warrantySeal"> = {
       id,
@@ -192,6 +186,7 @@ export async function POST(request: Request) {
       createdAt: nowIso,
       updatedAt: nowIso,
       estimatedDelivery,
+      deliveredAt,
       status,
       customerName,
       customerPhone,
@@ -220,8 +215,9 @@ export async function POST(request: Request) {
           customer_name, customer_phone, item_title, item_details,
           reported_issue, technical_notes, items_json, discount,
           warranty_days, paid, payment_method, installments, card_fee_percent,
-          assigned_to, estimated_delivery, warranty_seal_json, photos_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          assigned_to, estimated_delivery, warranty_seal_json, photos_json, created_at, updated_at,
+          delivered_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         id,
@@ -248,6 +244,7 @@ export async function POST(request: Request) {
         "[]",
         nowIso,
         nowIso,
+        deliveredAt ?? null,
       ],
     });
 
