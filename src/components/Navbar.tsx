@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LogOut, MoreVertical, Plus, RotateCcw, Settings } from "lucide-react";
+import { ChevronDown, LogOut, MoreVertical, Plus, RotateCcw, Settings, Users } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HelpAssistant } from "@/components/HelpAssistant";
@@ -80,9 +80,9 @@ export function Navbar() {
 
   return (
     <>
-      <header className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
-      <div className="glass-panel mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-xl px-4 py-2.5 sm:px-5">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="no-print sticky top-0 z-30 px-4 pt-4 max-[359px]:px-2 sm:px-6">
+      <div className="glass-panel @container mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-xl px-3 py-2.5 sm:gap-3 sm:px-5">
+        <div className="flex items-center gap-1.5 min-w-0 sm:gap-2.5">
           <Link href="/app" className="group flex items-center gap-2.5 min-w-0">
             {shop.logoUrl ? (
               <>
@@ -100,7 +100,16 @@ export function Navbar() {
               </>
             ) : (
               <>
-                <BrandLogo size="md" showWordmark />
+                {/* Limites em rem pela largura da barra: acompanham o tamanho da fonte. */}
+                <BrandLogo
+                  size="md"
+                  showWordmark
+                  className={
+                    isDemoAccount
+                      ? "@max-[15.5rem]:hidden max-sm:[&>span]:hidden"
+                      : "@max-[18.5rem]:[&>span]:hidden"
+                  }
+                />
                 <span className="hidden h-4 w-px bg-[#1b191a]/[0.12] sm:inline-block" />
                 <span className="hidden truncate text-xs font-medium text-[#5c5758] sm:inline">
                   {shop.name}
@@ -147,6 +156,18 @@ export function Navbar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {dbConfigured && user && (
+            <Link
+              href="/clientes"
+              className="btn-glass flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-[#494546] sm:px-3"
+              title="Clientes"
+              aria-label="Clientes"
+            >
+              <Users className="h-4 w-4" />
+              <span className="hidden sm:inline">Clientes</span>
+            </Link>
+          )}
+
           <Link
             href="/configuracoes"
             className="btn-glass hidden h-9 w-9 items-center justify-center rounded-lg sm:flex"
@@ -174,7 +195,18 @@ export function Navbar() {
             className="btn-ink inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm"
           >
             <Plus className="h-4 w-4" />
-            <span>Nova OS</span>
+            <span>
+              <span
+                className={
+                  isDemoAccount
+                    ? "@max-[18.5rem]:hidden"
+                    : "@max-[15rem]:hidden"
+                }
+              >
+                Nova{" "}
+              </span>
+              OS
+            </span>
           </Link>
 
           <div ref={mobileMenuRef} className="relative sm:hidden">

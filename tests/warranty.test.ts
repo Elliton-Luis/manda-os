@@ -5,6 +5,8 @@ import {
   createWarrantySeal,
   verifyWarrantySeal,
 } from "@/lib/warranty";
+// Pelo alias: o loader do node --test não resolve caminho relativo sem extensão no Windows.
+import { signLegacySeal, TEST_SIGNING_SECRET } from "@/../tests/app/support/legacy-seal";
 import type { ServiceOrder, ShopProfile } from "@/types/os";
 
 const shop: Pick<ShopProfile, "name" | "document"> = {
@@ -123,8 +125,6 @@ describe("@/lib/warranty", () => {
         ),
         false
       );
-      assert.equal(verifyWarrantySeal(signed, { ...shop, name: "Outra Loja" }), false);
-      assert.equal(verifyWarrantySeal(signed, { ...shop, document: "00.000.000/0001-00" }), false);
       assert.equal(
         verifyWarrantySeal({ ...signed, warrantySeal: { ...seal, signature: flipLastChar(seal.signature) } }, shop),
         false
@@ -141,6 +141,47 @@ describe("@/lib/warranty", () => {
         verifyWarrantySeal({ ...signed, warrantySeal: { ...seal, expiresAt: "2027-01-01T00:00:00.000Z" } }, shop),
         false
       );
+    });
+
+    it("keeps the seal valid when the current shop changes", () => {
+      const signed = { ...orderBase, warrantySeal: createWarrantySeal(orderBase, shop) };
+      const renamed = { name: "Outra Loja", document: "00.000.000/0001-00" };
+
+      assert.equal(verifyWarrantySeal(signed, renamed), true);
+    });
+
+    it("rejects tampering with the shop name or document kept inside the seal", () => {
+      const seal = createWarrantySeal(orderBase, shop);
+      const tampered = [
+        { ...seal, shopName: "Outra Loja" },
+        { ...seal, shopDocument: "00.000.000/0001-00" },
+      ];
+
+      for (const warrantySeal of tampered) {
+        assert.equal(verifyWarrantySeal({ ...orderBase, warrantySeal }, shop), false);
+      }
+    });
+
+    it("keeps rejecting an old seal, without those fields, for another shop", (t) => {
+      const previousSecret = process.env.WARRANTY_SIGNING_SECRET;
+      process.env.WARRANTY_SIGNING_SECRET = TEST_SIGNING_SECRET;
+      t.after(() => {
+        if (previousSecret === undefined) delete process.env.WARRANTY_SIGNING_SECRET;
+        else process.env.WARRANTY_SIGNING_SECRET = previousSecret;
+      });
+      const fields = { ...orderBase, shareCode: "abcdefgh2345" };
+      const warrantySeal = signLegacySeal(
+        fields,
+        shop,
+        850,
+        orderBase.createdAt,
+        "2026-08-30T10:00:00.000Z"
+      );
+      const signed = { ...fields, warrantySeal };
+
+      assert.equal(verifyWarrantySeal(signed, shop), true);
+      assert.equal(verifyWarrantySeal(signed, { ...shop, name: "Outra Loja" }), false);
+      assert.equal(verifyWarrantySeal(signed, { ...shop, document: "00.000.000/0001-00" }), false);
     });
   });
 });

@@ -5,7 +5,10 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { ShieldCheck } from "lucide-react";
 import { ServiceOrder } from "@/types/os";
-import { formatDate } from "@/lib/format";
+import {
+  describeWarrantyPeriod,
+  isWarrantyExpired,
+} from "@/lib/warranty-period";
 import { buildVerifyUrl } from "@/lib/share";
 
 interface WarrantyBadgeProps {
@@ -70,9 +73,7 @@ export function WarrantyBadge({
     );
   }
 
-  const isExpired = seal.expiresAt
-    ? new Date(seal.expiresAt).getTime() < Date.now()
-    : false;
+  const isExpired = isWarrantyExpired(order);
 
   return (
     <div className="mt-4 flex items-center justify-between gap-4 rounded-lg border border-[#1b191a]/[0.08] bg-[#f6f9fe]/80 p-3.5">
@@ -83,19 +84,15 @@ export function WarrantyBadge({
             Nota autenticada
           </span>
 
-          {seal.expiresAt && (
-            <span
-              className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                isExpired
-                  ? "bg-[#f5e6e8]/85 text-[#7d434a] ring-1 ring-[#dcb3b8]/45"
-                  : "bg-[#1b191a]/[0.05] text-[#454142]"
-              }`}
-            >
-              {isExpired
-                ? `Garantia expirada em ${formatDate(seal.expiresAt)}`
-                : `Válida até ${formatDate(seal.expiresAt)}`}
-            </span>
-          )}
+          <span
+            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+              isExpired
+                ? "bg-[#f5e6e8]/85 text-[#7d434a] ring-1 ring-[#dcb3b8]/45"
+                : "bg-[#1b191a]/[0.05] text-[#454142]"
+            }`}
+          >
+            {describeWarrantyPeriod(order)}
+          </span>
         </div>
 
         <p className="font-mono text-xs font-semibold tracking-wide text-[#1b191a]">

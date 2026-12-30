@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 import { calculateTotal } from "@/lib/format";
+import { resolveSealSigner } from "@/lib/seal-signer";
 
 function getSigningSecret(): string {
   const secret = process.env.WARRANTY_SIGNING_SECRET || "";
@@ -80,7 +81,23 @@ export function createWarrantySeal(
     signature,
     issuedAt,
     expiresAt,
+    shopName: shop.name,
+    shopDocument: shop.document || "",
   };
+}
+
+/** Se o conteúdo assinado não mudou, mantém a assinatura e a loja do selo anterior. */
+export function resealWarranty(
+  order: Omit<ServiceOrder, "ownerToken" | "warrantySeal">,
+  currentShop: Pick<ShopProfile, "name" | "document">,
+  previousSeal: WarrantySeal | undefined
+): WarrantySeal {
+  if (previousSeal) {
+    const signer = resolveSealSigner(previousSeal, currentShop);
+    const kept = createWarrantySeal(order, signer, previousSeal.issuedAt);
+    if (kept.signature === previousSeal.signature) return kept;
+  }
+  return createWarrantySeal(order, currentShop, previousSeal?.issuedAt);
 }
 
 export function verifyWarrantySeal(
@@ -95,7 +112,7 @@ export function verifyWarrantySeal(
 
   const payload = buildCanonicalPayload(
     orderWithoutSeal,
-    shop,
+    resolveSealSigner(seal, shop),
     seal.issuedAt,
     seal.expiresAt
   );

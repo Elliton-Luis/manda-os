@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { createClient, Client } from "@libsql/client";
+import { createClient, type Client } from "@libsql/client";
 import { OrderItem, OrderStatus, ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 import { decryptPii } from "@/lib/crypto";
 
@@ -29,6 +29,43 @@ export function getDb(): Client | null {
   return cachedClient;
 }
 
+// Todas as colunas da OS, menos as fotos.
+export const ORDER_SUMMARY_COLUMNS = `
+  id, shop_id, share_code, number, status,
+  customer_name, customer_phone, item_title, item_details,
+  reported_issue, technical_notes, items_json, discount,
+  warranty_days, paid, payment_method, installments, card_fee_percent,
+  assigned_to, estimated_delivery, delivered_at, warranty_seal_json,
+  created_at, updated_at, customer_id
+`;
+
+const COLUMN_MIGRATIONS = [
+  "ALTER TABLE shops ADD COLUMN logo_url TEXT",
+  "ALTER TABLE service_orders ADD COLUMN photos_json TEXT NOT NULL DEFAULT '[]'",
+  "ALTER TABLE shops ADD COLUMN plan_status TEXT NOT NULL DEFAULT 'trial'",
+  "ALTER TABLE shops ADD COLUMN paid_until TEXT",
+  "ALTER TABLE shops ADD COLUMN card_rates_json TEXT NOT NULL DEFAULT '{}'",
+  "ALTER TABLE service_orders ADD COLUMN installments INTEGER",
+  "ALTER TABLE service_orders ADD COLUMN card_fee_percent REAL",
+  "ALTER TABLE shops ADD COLUMN renewals_count INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved'",
+  "ALTER TABLE service_orders ADD COLUMN delivered_at TEXT",
+  "ALTER TABLE service_orders ADD COLUMN customer_id TEXT",
+  "ALTER TABLE sessions ADD COLUMN id TEXT",
+  "ALTER TABLE sessions ADD COLUMN ip TEXT",
+  "ALTER TABLE sessions ADD COLUMN user_agent TEXT",
+  "ALTER TABLE sessions ADD COLUMN last_used_at TEXT",
+];
+
+/** Só ignora coluna que já existe: outra falha sobe e a próxima chamada tenta de novo. */
+async function addColumnIfMissing(db: Client, statement: string): Promise<void> {
+  try {
+    await db.execute(statement);
+  } catch (error) {
+    if (!String(error).includes("duplicate column name")) throw error;
+  }
+}
+
 export async function ensureSchema(): Promise<Client> {
   const db = getDb();
   if (!db) {
@@ -54,6 +91,12 @@ export async function ensureSchema(): Promise<Client> {
         );
 
         CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+
+        CREATE TABLE IF NOT EXISTS note_access_attempts (
+          bucket TEXT PRIMARY KEY,
+          count INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL
+        );
 
         CREATE TABLE IF NOT EXISTS shops (
           id TEXT PRIMARY KEY,
@@ -97,6 +140,7 @@ export async function ensureSchema(): Promise<Client> {
           card_fee_percent REAL,
           assigned_to TEXT,
           estimated_delivery TEXT,
+          delivered_at TEXT,
           warranty_seal_json TEXT,
           photos_json TEXT NOT NULL DEFAULT '[]',
           created_at TEXT NOT NULL,
@@ -106,6 +150,19 @@ export async function ensureSchema(): Promise<Client> {
 
         CREATE INDEX IF NOT EXISTS idx_orders_shop_created ON service_orders(shop_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_orders_share_code ON service_orders(share_code);
+
+        CREATE TABLE IF NOT EXISTS customers (
+          id TEXT PRIMARY KEY,
+          shop_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          phone TEXT NOT NULL DEFAULT '',
+          identity_key TEXT NOT NULL,
+          notes TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          UNIQUE (shop_id, identity_key),
+          FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE
+        );
 
         CREATE TABLE IF NOT EXISTS order_photos (
           id TEXT PRIMARY KEY,
@@ -151,85 +208,13 @@ export async function ensureSchema(): Promise<Client> {
       `);
 
       // Migração idempotente para bancos já criados
-      try {
-        await db.execute("ALTER TABLE shops ADD COLUMN logo_url TEXT");
-      } catch {
-        // coluna já existe
+      for (const statement of COLUMN_MIGRATIONS) {
+        await addColumnIfMissing(db, statement);
       }
-      try {
-        await db.execute(
-          "ALTER TABLE service_orders ADD COLUMN photos_json TEXT NOT NULL DEFAULT '[]'"
-        );
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute(
-          "ALTER TABLE shops ADD COLUMN plan_status TEXT NOT NULL DEFAULT 'trial'"
-        );
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute("ALTER TABLE shops ADD COLUMN paid_until TEXT");
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute(
-          "ALTER TABLE shops ADD COLUMN card_rates_json TEXT NOT NULL DEFAULT '{}'"
-        );
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute(
-          "ALTER TABLE service_orders ADD COLUMN installments INTEGER"
-        );
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute(
-          "ALTER TABLE service_orders ADD COLUMN card_fee_percent REAL"
-        );
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute(
-          "ALTER TABLE shops ADD COLUMN renewals_count INTEGER NOT NULL DEFAULT 0"
-        );
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute(
-          "ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved'"
-        );
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute("ALTER TABLE sessions ADD COLUMN id TEXT");
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute("ALTER TABLE sessions ADD COLUMN ip TEXT");
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute("ALTER TABLE sessions ADD COLUMN user_agent TEXT");
-      } catch {
-        // coluna já existe
-      }
-      try {
-        await db.execute("ALTER TABLE sessions ADD COLUMN last_used_at TEXT");
-      } catch {
-        // coluna já existe
-      }
+      // Depois da migração: num banco antigo a coluna ainda não existia.
+      await db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_orders_shop_customer ON service_orders(shop_id, customer_id)"
+      );
     })().catch((err) => {
       schemaReadyPromise = null;
       throw err;
@@ -420,6 +405,7 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
 
   return {
     id: String(row.id),
+    customerId: row.customer_id ? String(row.customer_id) : undefined,
     shareCode: String(row.share_code),
     number: Number(row.number),
     status: String(row.status) as OrderStatus,
@@ -446,6 +432,7 @@ export function rowToOrder(row: Record<string, unknown>): ServiceOrder {
     estimatedDelivery: row.estimated_delivery
       ? String(row.estimated_delivery)
       : undefined,
+    deliveredAt: row.delivered_at ? String(row.delivered_at) : undefined,
     photos: photos.length > 0 ? photos : undefined,
     warrantySeal,
     createdAt: String(row.created_at),

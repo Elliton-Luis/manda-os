@@ -61,12 +61,23 @@ describe("@/lib/totp", () => {
     assert.equal(await verifyAdminTotp("123456"), false);
   });
 
-  it("accepts valid RFC 6238 6-digit TOTP and tolerates spaces", async () => {
+  it("accepts a valid RFC 6238 6-digit TOTP only once", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-06-01T10:00:00.000Z") });
     const secret = "JBSWY3DPEHPK3PXP";
     process.env.ADMIN_TOTP_SECRET = secret;
     const valid = generateTotp(secret);
 
     assert.equal(await verifyAdminTotp(valid), true);
+    assert.equal(await verifyAdminTotp(valid), false);
+    assert.equal(await verifyAdminTotp(`${valid.slice(0, 3)} ${valid.slice(3)}`), false);
+  });
+
+  it("tolerates spaces in a code not used before", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-06-01T11:00:00.000Z") });
+    const secret = "JBSWY3DPEHPK3PXP";
+    process.env.ADMIN_TOTP_SECRET = secret;
+    const valid = generateTotp(secret);
+
     assert.equal(await verifyAdminTotp(`${valid.slice(0, 3)} ${valid.slice(3)}`), true);
   });
 

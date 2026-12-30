@@ -1,6 +1,7 @@
 import crypto from "crypto";
-import { ServiceOrder, ShopProfile } from "@/types/os";
+import { ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 import { verifyWarrantySeal } from "@/lib/warranty";
+import { isTursoConfigured } from "@/lib/db";
 
 export interface StoredShareRecord {
   order: Omit<ServiceOrder, "ownerToken">;
@@ -18,13 +19,40 @@ export interface PublicShareRecord {
     ShopProfile,
     "name" | "phone" | "address" | "document" | "terms" | "logoUrl"
   >;
+  locked: false;
   verified: boolean;
   updatedAt: string;
 }
 
+export interface LockedShareRecord {
+  locked: true;
+  canUnlock: boolean;
+  order: Pick<
+    ServiceOrder,
+    "number" | "status" | "warrantyDays" | "deliveredAt"
+  > & {
+    warrantySeal?: Pick<
+      WarrantySeal,
+      "authCode" | "issuedAt" | "shopName" | "shopDocument"
+    >;
+  };
+  shop: Pick<ShopProfile, "name" | "phone" | "document" | "logoUrl">;
+  verified: boolean;
+  updatedAt: string;
+}
+
+const PHONE_PROOF_DIGITS = 4;
+
 const memoryFallback = new Map<string, StoredShareRecord>();
 const memoryRateLimit = new Map<string, { count: number; expiresAt: number }>();
 const MAX_MEMORY_ENTRIES = 5000;
+const REDIS_TIMEOUT_MS = 2000;
+
+// Sem banco, o Redis é o único armazenamento. Com banco, é só um cache curto.
+const STORE_KEY_PREFIX = "osfacil:v1:";
+const STORE_TTL_SECONDS = 180 * 24 * 60 * 60;
+const CACHE_KEY_PREFIX = "osfacil:v2:";
+const CACHE_TTL_SECONDS = 60;
 
 const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 
@@ -76,13 +104,51 @@ export function maskPhoneForPublic(phone?: string): string {
 
 export function toPublicRecord(record: StoredShareRecord): PublicShareRecord {
   const verified = verifyWarrantySeal(record.order, record.shop);
+  const order = { ...record.order };
+  delete order.customerId;
   return {
     order: {
-      ...record.order,
+      ...order,
       customerPhone: maskPhoneForPublic(record.order.customerPhone),
     },
     shop: record.shop,
+    locked: false,
     verified,
+    updatedAt: record.updatedAt,
+  };
+}
+
+export function getPhoneLastDigits(phone: string): string | null {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length < PHONE_PROOF_DIGITS) return null;
+  return digits.slice(-PHONE_PROOF_DIGITS);
+}
+
+export function toLockedRecord(record: StoredShareRecord): LockedShareRecord {
+  const { order, shop } = record;
+  const seal = order.warrantySeal;
+  return {
+    locked: true,
+    canUnlock: getPhoneLastDigits(order.customerPhone) !== null,
+    order: {
+      number: order.number,
+      status: order.status,
+      warrantyDays: order.warrantyDays,
+      deliveredAt: order.deliveredAt,
+      warrantySeal: seal && {
+        authCode: seal.authCode,
+        issuedAt: seal.issuedAt,
+        shopName: seal.shopName,
+        shopDocument: seal.shopDocument,
+      },
+    },
+    shop: {
+      name: shop.name,
+      phone: shop.phone,
+      document: shop.document,
+      logoUrl: shop.logoUrl,
+    },
+    verified: verifyWarrantySeal(order, shop),
     updatedAt: record.updatedAt,
   };
 }
@@ -127,7 +193,8 @@ function getRestConfig(): { url: string; token: string; source: string } | null 
 }
 
 function keyFor(code: string): string {
-  return `osfacil:v1:${code.toLowerCase()}`;
+  const prefix = isTursoConfigured() ? CACHE_KEY_PREFIX : STORE_KEY_PREFIX;
+  return `${prefix}${code.toLowerCase()}`;
 }
 
 async function runRedisCommand(args: (string | number)[]) {
@@ -142,6 +209,7 @@ async function runRedisCommand(args: (string | number)[]) {
     },
     body: JSON.stringify(args),
     cache: "no-store",
+    signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -208,6 +276,10 @@ export function getClientIp(request: Request): string {
   return "unknown";
 }
 
+function rateLimitKey(bucket: string): string {
+  return `osfacil:rl:${bucket}`;
+}
+
 function checkMemoryRateLimit(
   key: string,
   limit: number,
@@ -242,7 +314,7 @@ export async function checkRateLimit(
   windowSeconds: number
 ): Promise<boolean> {
   const cfg = getRestConfig();
-  const key = `osfacil:rl:${bucket}`;
+  const key = rateLimitKey(bucket);
 
   if (!cfg) {
     return checkMemoryRateLimit(key, limit, windowSeconds);
@@ -262,6 +334,14 @@ export async function checkRateLimit(
   }
 }
 
+export async function clearRateLimit(bucket: string): Promise<void> {
+  const key = rateLimitKey(bucket);
+  memoryRateLimit.delete(key);
+  if (!getRestConfig()) return;
+  // Falha ignorada: a contagem expira sozinha e não pode derrubar quem já acertou.
+  await runRedisCommand(["DEL", key]).catch(() => {});
+}
+
 export async function saveSharedOrder(
   code: string,
   record: StoredShareRecord
@@ -276,6 +356,7 @@ export async function saveSharedOrder(
 
   const cfg = getRestConfig();
   if (!cfg) {
+    if (isTursoConfigured()) return { persistent: false };
     if (memoryFallback.size >= MAX_MEMORY_ENTRIES) {
       memoryFallback.clear();
     }
@@ -288,7 +369,7 @@ export async function saveSharedOrder(
     keyFor(code),
     JSON.stringify(safeRecord),
     "EX",
-    15552000,
+    isTursoConfigured() ? CACHE_TTL_SECONDS : STORE_TTL_SECONDS,
   ]);
   return { persistent: true };
 }
@@ -298,10 +379,15 @@ export async function getSharedOrder(
 ): Promise<StoredShareRecord | null> {
   const cfg = getRestConfig();
   if (!cfg) {
+    if (isTursoConfigured()) return null;
     return memoryFallback.get(keyFor(code)) ?? null;
   }
 
-  const raw = await runRedisCommand(["GET", keyFor(code)]);
+  const raw = await runRedisCommand(["GET", keyFor(code)]).catch((error) => {
+    // Com o banco, a falha do cache só leva a leitura para o banco.
+    if (!isTursoConfigured()) throw error;
+    return null;
+  });
   if (!raw || typeof raw !== "string") return null;
 
   try {
@@ -313,14 +399,17 @@ export async function getSharedOrder(
 
 export async function deleteSharedOrder(code: string): Promise<void> {
   if (!code) return;
+  const keys = [STORE_KEY_PREFIX, CACHE_KEY_PREFIX].map(
+    (prefix) => `${prefix}${code.toLowerCase()}`
+  );
   const cfg = getRestConfig();
   if (!cfg) {
-    memoryFallback.delete(keyFor(code));
+    keys.forEach((key) => memoryFallback.delete(key));
     return;
   }
 
   try {
-    await runRedisCommand(["DEL", keyFor(code)]);
+    await runRedisCommand(["DEL", ...keys]);
   } catch {
     // ignora erro de rede na limpeza
   }

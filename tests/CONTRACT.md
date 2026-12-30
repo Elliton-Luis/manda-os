@@ -64,9 +64,11 @@ Os testes devem ser escritos **exclusivamente** a partir deste contrato (e dos t
   - Retorna `true` para uma OS com selo gerado por `createWarrantySeal` usando os mesmos dados.
   - Deve retornar `false` (rejeitar) se:
     - `warrantySeal` estiver ausente ou com campos vazios (`signature`, `authCode`, `issuedAt`).
-    - Qualquer dado crítico da OS ou loja for adulterado após a emissão: `customerName`, `itemTitle`, `items` (descrição, quantidade, preço), `discount`, `warrantyDays`, `number`, `shop.name`, `shop.document`.
+    - Qualquer dado crítico for adulterado após a emissão: `customerName`, `itemTitle`, `items` (descrição, quantidade, preço), `discount`, `warrantyDays`, `number`, `warrantySeal.shopName`, `warrantySeal.shopDocument`.
     - A `signature` ou o `authCode` forem alterados (mesmo 1 caractere).
     - `issuedAt` ou `expiresAt` forem alterados.
+  - O selo guarda o nome e o documento da loja na emissão: mudar a loja atual mantém o selo válido.
+  - Selo antigo, sem `shopName` e `shopDocument`, só é válido com a loja da emissão.
 
 ---
 
@@ -131,17 +133,18 @@ Os testes devem ser escritos **exclusivamente** a partir deste contrato (e dos t
   - Determinístico para o mesmo token; retorna hash hexadecimal (64 chars SHA-256); tokens diferentes geram hashes diferentes.
 - `timingSafeSecretCompare(aStr: string, bStr: string): boolean`
   - `true` somente quando as strings são idênticas; `false` para comprimentos diferentes ou strings vazias/distintas.
-- `verifyOwnerToken(providedToken: string | null | undefined, storedTokenHash: string | undefined): boolean`
+- `verifyOwnerToken(providedToken: string | undefined, storedTokenHash: string): boolean`
   - `true` quando `hashToken(providedToken) === storedTokenHash`; `false` quando ausente, vazio ou incorreto.
 - `maskPhoneForPublic(phone?: string): string`
   - Sem telefone: retorna `""`.
   - Telefone válido: mascara dígitos intermediários (ex.: contendo `••••`) preservando apenas DDD e últimos 4 dígitos para privacidade na visualização pública.
 - `toPublicRecord(record: StoredShareRecord): PublicShareRecord`
   - **Nunca** deve expor `ownerTokenHash` no objeto retornado.
-  - Deve remover/mascarar `customerPhone` para `customerPhoneMasked` e omitir `technicalNotes`.
-- `checkRateLimit(key: string, maxRequests: number, windowSeconds: number): Promise<{ allowed: boolean; remaining: number; resetAt: number }>`
-  - Dentro do limite (`<= maxRequests` na janela): retorna `allowed: true` e `remaining` decrescente até `0`.
-  - Ao exceder `maxRequests` para a mesma `key`: retorna `allowed: false` e `remaining: 0`.
+  - Deve mascarar `order.customerPhone` (sem os dígitos do meio) e remover `order.customerId`.
+  - Omitir `technicalNotes`: aguarda decisão do dono (a nota mostra a observação técnica ao cliente?).
+- `checkRateLimit(key: string, maxRequests: number, windowSeconds: number): Promise<boolean>`
+  - Dentro do limite (`<= maxRequests` na janela): retorna `true`.
+  - Ao exceder `maxRequests` para a mesma `key`: retorna `false`.
   - Chaves distintas têm contadores independentes.
 
 ---
@@ -155,6 +158,7 @@ Os testes devem ser escritos **exclusivamente** a partir deste contrato (e dos t
   - Se `ADMIN_TOTP_SECRET` não estiver configurado: retorna `false`.
   - Aceita código TOTP de 6 dígitos válido (RFC 6238, SHA-1, passo de 30s, Base32) para o instante atual (tolerando espaços na entrada, ex.: `"123 456"`).
   - Rejeita códigos vazios, com menos/mais de 6 dígitos, não numéricos ou incorretos (`false`).
+  - Aceita cada código uma única vez: a repetição do mesmo código retorna `false`.
 
 ---
 

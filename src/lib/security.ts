@@ -91,6 +91,12 @@ export function detectImageFormat(
   return null;
 }
 
+/** Impede que navegador ou proxy guarde a resposta. */
+export function withNoStore<T extends Response>(response: T): T {
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 /**
  * Lê corpo JSON respeitando limite rígido de bytes (previne DoS de memória).
  */

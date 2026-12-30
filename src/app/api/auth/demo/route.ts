@@ -73,6 +73,11 @@ async function replaceDemoData(
     args: [shopId],
   });
 
+  await db.execute({
+    sql: "DELETE FROM customers WHERE shop_id = ?",
+    args: [shopId],
+  });
+
   // Insere as 4 OS novas do ramo escolhido com selo HMAC + cache Redis
   for (const item of seed.orders) {
     const id = crypto.randomUUID();

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Camera, ChevronDown, Image as ImageIcon, Plus, Smartphone, Trash2, UserCheck, X } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import {
+  Customer,
   ORDER_STATUS_META,
   OrderItem,
   OrderStatus,
@@ -22,11 +23,16 @@ import {
   formatFileSize,
   uploadCompressedImage,
 } from "@/lib/image-compress";
+import { toNationalPhoneDigits } from "@/lib/customer-search";
+import { pickChangedFields } from "@/lib/order-changes";
 import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 import { CameraCaptureModal } from "@/components/CameraCaptureModal";
+import { CustomerNameField } from "@/components/CustomerNameField";
 
 interface OrderFormProps {
   existingOrder?: ServiceOrder;
+  initialCustomer?: Customer;
+  customers: Customer[] | null;
 }
 
 const INITIAL_EMPTY_ITEM: OrderItem = {
@@ -45,15 +51,22 @@ function createEmptyItem(): OrderItem {
   };
 }
 
-export function OrderForm({ existingOrder }: OrderFormProps) {
+export function OrderForm({
+  existingOrder,
+  initialCustomer,
+  customers,
+}: OrderFormProps) {
   const router = useRouter();
   const { shop, createOrder, updateOrder, deleteOrder } = useOS();
+  // A OS como estava ao abrir: a lista pode mudar durante a edição.
+  const [loadedOrder] = useState(existingOrder);
 
   const [customerName, setCustomerName] = useState(
-    existingOrder?.customerName ?? ""
+    existingOrder?.customerName ?? initialCustomer?.name ?? ""
   );
   const [customerPhone, setCustomerPhone] = useState(
-    existingOrder?.customerPhone ?? ""
+    existingOrder?.customerPhone ??
+      formatPhoneInput(toNationalPhoneDigits(initialCustomer?.phone ?? ""))
   );
   const [itemTitle, setItemTitle] = useState(existingOrder?.itemTitle ?? "");
   const [itemDetails, setItemDetails] = useState(
@@ -92,9 +105,9 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   );
 
   const technicians = shop.technicians?.length ? shop.technicians : [];
-  const defaultAssignee =
-    existingOrder?.assignedTo ??
-    (technicians.length >= 1 ? technicians[0] : "");
+  const defaultAssignee = existingOrder
+    ? existingOrder.assignedTo ?? ""
+    : technicians[0] ?? "";
 
   const [assignedTo, setAssignedTo] = useState(defaultAssignee);
   const [editingAssignee, setEditingAssignee] = useState(false);
@@ -107,6 +120,7 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [photoSourceOpen, setPhotoSourceOpen] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   const total = calculateTotal({
     items,
@@ -238,9 +252,11 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         items: cleanedItems,
       };
 
-      if (existingOrder) {
-        await updateOrder(existingOrder.id, payload);
-        router.push(`/os/${existingOrder.id}`);
+      if (loadedOrder) {
+        const changes = pickChangedFields<typeof payload>(loadedOrder, payload);
+        // Salvar sem mudança também chama o servidor: é o que libera a nota travada.
+        await updateOrder(loadedOrder.id, changes);
+        router.push(`/os/${loadedOrder.id}`);
       } else {
         const created = await createOrder(payload);
         router.push(`/os/${created.id}?criada=1`);
@@ -261,8 +277,15 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         `Deseja excluir a OS #${existingOrder.number}?`
       )
     ) {
-      await deleteOrder(existingOrder.id);
-      router.push("/app");
+      setDeleteError("");
+      try {
+        await deleteOrder(existingOrder.id);
+        router.push("/app");
+      } catch (err) {
+        setDeleteError(
+          err instanceof Error ? err.message : "Não foi possível excluir a OS."
+        );
+      }
     }
   }
 
@@ -289,6 +312,15 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
         )}
       </div>
 
+      {deleteError && (
+        <p
+          role="alert"
+          className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]"
+        >
+          {deleteError}
+        </p>
+      )}
+
       <h1 className="px-1 text-2xl font-semibold tracking-tight text-[#1b191a]">
         {existingOrder
           ? `Editar OS #${String(existingOrder.number).padStart(4, "0")}`
@@ -298,20 +330,16 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       {/* Essencial: Cliente + Serviço + Valor */}
       <section className="glass-card space-y-5 rounded-xl p-5 sm:p-6">
         <div className="grid gap-3.5 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-medium text-[#5c5758]">
-              Cliente *
-            </label>
-            <input
-              type="text"
-              required
-              maxLength={80}
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Nome do cliente"
-              className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
-            />
-          </div>
+          <CustomerNameField
+            customers={customers}
+            value={customerName}
+            onChange={setCustomerName}
+            onSelect={(name, phone) => {
+              setCustomerName(name);
+              // Cliente sem WhatsApp mantém o número já digitado.
+              if (phone) setCustomerPhone(phone);
+            }}
+          />
           <div>
             <label className="block text-xs font-medium text-[#5c5758]">
               WhatsApp
@@ -761,7 +789,10 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       </section>
 
       {submitError && (
-        <p className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]">
+        <p
+          role="alert"
+          className="rounded-lg bg-[#f5e6e8]/90 px-4 py-2.5 text-xs font-medium text-[#7d434a]"
+        >
           {submitError}
         </p>
       )}
