@@ -1,4 +1,4 @@
-import { InStatement } from "@libsql/client";
+import type { InStatement } from "@libsql/client";
 import { ensureSchema } from "@/lib/db";
 import {
   buildCustomerIdentityKey,

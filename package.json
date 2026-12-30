@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test:contract": "node --import ./tests/loader.mjs --test tests/*.test.ts",
+    "test:app": "vitest run",
+    "test": "npm run test:contract && npm run test:app"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1191.0",

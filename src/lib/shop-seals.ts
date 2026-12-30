@@ -1,4 +1,4 @@
-import { Client, InStatement } from "@libsql/client";
+import type { Client, InStatement } from "@libsql/client";
 import { ORDER_SUMMARY_COLUMNS, rowToOrder } from "@/lib/db";
 import { verifyWarrantySeal } from "@/lib/warranty";
 import { ShopProfile } from "@/types/os";

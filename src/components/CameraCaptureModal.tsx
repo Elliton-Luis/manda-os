@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, RefreshCw, X } from "lucide-react";
+import { Camera, Image as ImageIcon, RefreshCw, Smartphone, X } from "lucide-react";
 
 interface CameraCaptureModalProps {
   onCapture: (file: File) => void;
+  onSelectFiles: (files: File[]) => void;
   onClose: () => void;
-  onFallbackToNative: () => void;
 }
 
 export function CameraCaptureModal({
   onCapture,
+  onSelectFiles,
   onClose,
-  onFallbackToNative,
 }: CameraCaptureModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -36,7 +36,11 @@ export function CameraCaptureModal({
       }
 
       if (!navigator.mediaDevices?.getUserMedia) {
-        onFallbackToNative();
+        if (active) {
+          setError(
+            "Câmera ao vivo indisponível neste navegador. Use a câmera do celular ou a galeria abaixo."
+          );
+        }
         return;
       }
 
@@ -79,7 +83,15 @@ export function CameraCaptureModal({
         streamRef.current = null;
       }
     };
-  }, [facingMode, onFallbackToNative]);
+  }, [facingMode]);
+
+  function handleFileInput(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length > 0) {
+      onSelectFiles(files);
+    }
+  }
 
   function handleSnap() {
     const video = videoRef.current;
@@ -141,13 +153,30 @@ export function CameraCaptureModal({
           {error ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-xs text-[#f4f7fc]/85">
               <p>{error}</p>
-              <button
-                type="button"
-                onClick={onFallbackToNative}
-                className="rounded-lg bg-[#f4f7fc] px-4 py-2 text-xs font-semibold text-[#1b191a]"
-              >
-                Usar câmera do aparelho
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#f4f7fc] px-3.5 py-2 text-xs font-semibold text-[#1b191a]">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  <span>Câmera do celular</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleFileInput}
+                    className="sr-only"
+                  />
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#f4f7fc]/30 bg-[#f4f7fc]/10 px-3.5 py-2 text-xs font-medium text-[#f4f7fc]">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  <span>Galeria</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFileInput}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
             </div>
           ) : (
             <video

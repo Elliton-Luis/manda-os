@@ -25,6 +25,11 @@ export const metadata: Metadata = {
   },
   description:
     "Crie ordens de serviço em segundos e mande o comprovante direto no WhatsApp do seu cliente.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"],
+    apple: ["/icon.svg"],
+  },
   openGraph: {
     title: "mandaOS — Ordens de Serviço Simplificadas",
     description:

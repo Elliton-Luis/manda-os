@@ -76,7 +76,7 @@ npm install
 npm run dev
 ```
 
-Testes (não acessam serviços reais):
+Testes (não acessam serviços reais). `npm test` roda as duas suítes: `test:contract` (`tests/`) e `test:app` (`tests/app/`):
 
 ```bash
 npm test

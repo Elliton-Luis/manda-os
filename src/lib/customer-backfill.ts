@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { InStatement } from "@libsql/client";
+import type { InStatement } from "@libsql/client";
 import { ensureSchema } from "@/lib/db";
 import { decryptPii } from "@/lib/crypto";
 import {

@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { createClient, Client } from "@libsql/client";
+import { createClient, type Client } from "@libsql/client";
 import { OrderItem, OrderStatus, ServiceOrder, ShopProfile, WarrantySeal } from "@/types/os";
 import { decryptPii } from "@/lib/crypto";
 

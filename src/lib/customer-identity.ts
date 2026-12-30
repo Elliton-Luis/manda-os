@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { InStatement } from "@libsql/client";
+import type { InStatement } from "@libsql/client";
 import { encryptPii, getMasterSecret } from "@/lib/crypto";
 import {
   normalizeCustomerName,

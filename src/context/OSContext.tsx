@@ -18,6 +18,7 @@ import {
   sendOrderUpdate,
   sendShopUpdate,
 } from "@/lib/order-requests";
+import { applyFontSize, getSavedFontSize } from "@/lib/font-size";
 
 const STORAGE_KEYS = {
   orders: "os-facil:v1:orders",
@@ -143,6 +144,7 @@ export function OSProvider({ children }: { children: React.ReactNode }) {
   }, [loadLocalData]);
 
   useEffect(() => {
+    applyFontSize(getSavedFontSize(), false);
     void refreshSession();
   }, [refreshSession]);
 

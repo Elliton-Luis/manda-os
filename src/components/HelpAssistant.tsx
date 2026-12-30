@@ -181,9 +181,9 @@ export function HelpAssistant() {
   }
 
   return (
-    <div className="no-print fixed bottom-4 left-4 z-40 sm:bottom-5 sm:left-auto sm:right-5">
+    <div className="no-print fixed bottom-4 left-3 z-40 sm:bottom-5 sm:left-auto sm:right-5">
       {open ? (
-        <div className="animate-assistant-enter glass-card flex h-[470px] w-[calc(100vw-2.5rem)] max-w-[360px] flex-col overflow-hidden rounded-xl shadow-2xl">
+        <div className="animate-assistant-enter glass-card flex h-[520px] max-h-[82dvh] w-[calc(100vw-1.5rem)] max-w-[396px] flex-col overflow-hidden rounded-xl shadow-2xl sm:h-[470px] sm:w-[360px]">
           {/* Cabeçalho do assistente */}
           <div className="flex items-center justify-between gap-2 bg-[#201d1e] px-4 py-3 text-[#f4f7fc]">
             <div className="flex items-center gap-2.5">
@@ -235,7 +235,7 @@ export function HelpAssistant() {
                     key={msg.id}
                     className="animate-msg-enter flex justify-end"
                   >
-                    <div className="max-w-[82%] rounded-xl rounded-br-sm bg-[#201d1e] px-3 py-2 text-xs text-[#f4f7fc]">
+                    <div className="max-w-[82%] rounded-xl rounded-br-sm bg-[#201d1e] px-3 py-2 text-[13px] text-[#f4f7fc] sm:text-xs">
                       {msg.text}
                     </div>
                   </div>
@@ -244,7 +244,7 @@ export function HelpAssistant() {
 
               return (
                 <div key={msg.id} className="animate-msg-enter space-y-2">
-                  <div className="max-w-[92%] rounded-xl rounded-bl-sm border border-[#1b191a]/[0.13] bg-[#dfe6f1]/95 px-3.5 py-2.5 text-xs leading-relaxed text-[#1b191a] shadow-xs">
+                  <div className="max-w-[92%] rounded-xl rounded-bl-sm border border-[#1b191a]/[0.13] bg-[#dfe6f1]/95 px-3.5 py-2.5 text-[13px] leading-relaxed text-[#1b191a] shadow-xs sm:text-xs">
                     {renderFormattedText(msg.text)}
 
                     {msg.actionLink && (
@@ -266,7 +266,7 @@ export function HelpAssistant() {
                           key={opt.id}
                           type="button"
                           onClick={() => handleSelectOption(opt)}
-                          className="btn-glass rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-[#1b191a]"
+                          className="btn-glass rounded-lg px-3 py-2 text-left text-xs font-medium text-[#1b191a] sm:px-2.5 sm:py-1.5 sm:text-[11px]"
                         >
                           {opt.label}
                         </button>
@@ -320,9 +320,9 @@ export function HelpAssistant() {
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Abrir assistente de ajuda"
-            className="btn-ink group inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold shadow-lg"
+            className="btn-ink group inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold shadow-lg sm:px-3.5 sm:py-2.5 sm:text-xs"
           >
-            <MiniBotIcon className="h-5 w-5 transition-transform duration-400 group-hover:scale-110" />
+            <MiniBotIcon className="h-[22px] w-[22px] transition-transform duration-400 group-hover:scale-110 sm:h-5 sm:w-5" />
             <span>Ajuda</span>
           </button>
         </div>

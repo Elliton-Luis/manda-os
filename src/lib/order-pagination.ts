@@ -1,4 +1,4 @@
-import { Client } from "@libsql/client";
+import type { Client } from "@libsql/client";
 import { ORDER_SUMMARY_COLUMNS, rowToOrder } from "@/lib/db";
 
 const ORDERS_PAGE_SIZE = 500;
