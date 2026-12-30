@@ -22,8 +22,18 @@ export interface WarrantySeal {
   shopDocument?: string;
 }
 
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ServiceOrder {
   id: string;
+  customerId?: string;
   shareCode?: string;
   ownerToken?: string;
   warrantySeal?: WarrantySeal;

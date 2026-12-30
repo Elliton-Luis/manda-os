@@ -1,5 +1,6 @@
 import { ensureSchema, getOrderPhotos, rowToOrder } from "@/lib/db";
 import { encryptPii } from "@/lib/crypto";
+import { buildCustomerIdentityKey } from "@/lib/customer-identity";
 import { buildEditedOrder } from "@/lib/order-edit";
 import { ServiceOrder, ShopProfile } from "@/types/os";
 
@@ -42,7 +43,8 @@ const UPDATE_ORDER_SQL = `
       installments = ?, card_fee_percent = ?,
       assigned_to = ?, estimated_delivery = ?,
       warranty_seal_json = ?, photos_json = ?, updated_at = ?,
-      delivered_at = ?
+      delivered_at = ?,
+      customer_id = CASE WHEN ? THEN NULL ELSE customer_id END
   WHERE id = ? AND shop_id = ? AND updated_at = ?
 `;
 
@@ -71,16 +73,30 @@ function toColumnValues(order: ServiceOrder) {
   ];
 }
 
+function customerKeyChanged(before: ServiceOrder, after: ServiceOrder) {
+  return (
+    buildCustomerIdentityKey(before.customerName, before.customerPhone) !==
+    buildCustomerIdentityKey(after.customerName, after.customerPhone)
+  );
+}
+
 /** Grava só se ninguém gravou a OS depois da leitura. */
 async function writeIfUnchanged(
   order: ServiceOrder,
   shopId: string,
-  readUpdatedAt: string
+  readUpdatedAt: string,
+  unlinkCustomer: boolean
 ): Promise<boolean> {
   const db = await ensureSchema();
   const result = await db.execute({
     sql: UPDATE_ORDER_SQL,
-    args: [...toColumnValues(order), order.id, shopId, readUpdatedAt],
+    args: [
+      ...toColumnValues(order),
+      unlinkCustomer ? 1 : 0,
+      order.id,
+      shopId,
+      readUpdatedAt,
+    ],
   });
   return (result.rowsAffected ?? 0) > 0;
 }
@@ -101,7 +117,9 @@ export async function saveOrderEdit({
 
     const previous = read.order;
     const updated = buildEditedOrder({ current: previous, body, shop });
-    if (await writeIfUnchanged(updated, shop.id, previous.updatedAt)) {
+    const unlink = customerKeyChanged(previous, updated);
+    updated.customerId = unlink ? undefined : previous.customerId;
+    if (await writeIfUnchanged(updated, shop.id, previous.updatedAt, unlink)) {
       const { hasLegacyPhotos } = read;
       return { outcome: "saved", previous, updated, hasLegacyPhotos };
     }

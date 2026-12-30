@@ -52,7 +52,7 @@ export function LockedOrderView({
   const statusMeta = ORDER_STATUS_META[order.status];
 
   return (
-    <main className="mx-auto min-h-screen max-w-md px-4 py-10">
+    <main className="mx-auto min-h-screen w-full min-w-0 max-w-md px-4 py-10">
       <article className="glass-card overflow-hidden rounded-xl">
         <LockedOrderHeader shop={shop} orderNumber={order.number} />
 

@@ -344,7 +344,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
       <div className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
         <div className="glass-panel mx-auto flex max-w-2xl items-center justify-between gap-2 rounded-xl px-3.5 py-2">
           {isExternalView ? (
-            <span className="truncate px-2 text-xs font-medium text-[#5c5758]">
+            <span className="min-w-0 truncate px-2 text-xs font-medium text-[#5c5758]">
               {shop.name}
             </span>
           ) : (
@@ -357,7 +357,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
             </Link>
           )}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {!isExternalView && (
               <button
                 type="button"
@@ -388,7 +388,7 @@ function OrderReceiptContent({ params }: { params: Promise<{ id: string }> }) {
                   href={clientContactUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-ink inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
+                  className="btn-ink inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   <span>Falar com a loja</span>

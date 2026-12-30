@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Camera, ChevronDown, Plus, Trash2, UserCheck, X } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import {
+  Customer,
   ORDER_STATUS_META,
   OrderItem,
   OrderStatus,
@@ -22,12 +23,16 @@ import {
   formatFileSize,
   uploadCompressedImage,
 } from "@/lib/image-compress";
+import { toNationalPhoneDigits } from "@/lib/customer-search";
 import { pickChangedFields } from "@/lib/order-changes";
 import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 import { CameraCaptureModal } from "@/components/CameraCaptureModal";
+import { CustomerNameField } from "@/components/CustomerNameField";
 
 interface OrderFormProps {
   existingOrder?: ServiceOrder;
+  initialCustomer?: Customer;
+  customers: Customer[] | null;
 }
 
 const INITIAL_EMPTY_ITEM: OrderItem = {
@@ -46,17 +51,22 @@ function createEmptyItem(): OrderItem {
   };
 }
 
-export function OrderForm({ existingOrder }: OrderFormProps) {
+export function OrderForm({
+  existingOrder,
+  initialCustomer,
+  customers,
+}: OrderFormProps) {
   const router = useRouter();
   const { shop, createOrder, updateOrder, deleteOrder } = useOS();
   // A OS como estava ao abrir: a lista pode mudar durante a edição.
   const [loadedOrder] = useState(existingOrder);
 
   const [customerName, setCustomerName] = useState(
-    existingOrder?.customerName ?? ""
+    existingOrder?.customerName ?? initialCustomer?.name ?? ""
   );
   const [customerPhone, setCustomerPhone] = useState(
-    existingOrder?.customerPhone ?? ""
+    existingOrder?.customerPhone ??
+      formatPhoneInput(toNationalPhoneDigits(initialCustomer?.phone ?? ""))
   );
   const [itemTitle, setItemTitle] = useState(existingOrder?.itemTitle ?? "");
   const [itemDetails, setItemDetails] = useState(
@@ -319,20 +329,16 @@ export function OrderForm({ existingOrder }: OrderFormProps) {
       {/* Essencial: Cliente + Serviço + Valor */}
       <section className="glass-card space-y-5 rounded-xl p-5 sm:p-6">
         <div className="grid gap-3.5 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-medium text-[#5c5758]">
-              Cliente *
-            </label>
-            <input
-              type="text"
-              required
-              maxLength={80}
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Nome do cliente"
-              className="glass-input mt-1.5 w-full rounded-lg px-4 py-2.5 text-sm"
-            />
-          </div>
+          <CustomerNameField
+            customers={customers}
+            value={customerName}
+            onChange={setCustomerName}
+            onSelect={(name, phone) => {
+              setCustomerName(name);
+              // Cliente sem WhatsApp mantém o número já digitado.
+              if (phone) setCustomerPhone(phone);
+            }}
+          />
           <div>
             <label className="block text-xs font-medium text-[#5c5758]">
               WhatsApp

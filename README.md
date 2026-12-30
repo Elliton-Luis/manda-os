@@ -17,13 +17,18 @@ Aplicação web multi-tenant para emissão, gestão e compartilhamento de Ordens
   - IDs internos baseados em UUID (`crypto.randomUUID`) desacoplados do número sequencial visual da OS.
   - Filtros combinados por status, período/intervalo de datas, cliente, responsável e ordenação, com paginação client-side.
   - Suporte a múltiplos itens/serviços, descontos, parcelamento no cartão de crédito com tabela configurável de taxas da maquininha (`1x`–`12x`) e controle de responsáveis.
+- **Cadastro de Clientes:**
+  - O cliente entra no cadastro ao criar a OS, sem formulário extra. O WhatsApp identifica o cliente. Sem WhatsApp, vale o nome.
+  - Sugestões no campo de nome da OS e tela `/clientes` com busca, observação e histórico de OS.
 - **Compartilhamento Público & Tempo Real:**
-  - Links curtos com códigos aleatórios criptográficos de 10 caracteres (`crypto.randomBytes`).
+  - Quem abre o link vê só o resumo. A nota completa e a aprovação pedem os 4 últimos números do WhatsApp do cliente. O aparelho fica liberado por 30 dias.
+  - A nota aceita 5 tentativas a cada 15 minutos e 20 por dia. Com o Turso, a contagem fica no banco.
+  - Links curtos com códigos aleatórios criptográficos de 12 caracteres (`crypto.randomInt`).
   - Estratégia *cache-aside*: leituras públicas consultam primeiro o Redis e fazem fallback para o Turso (reaquecendo o cache).
   - Atualização automática inteligente na visualização do cliente (revalidação em `visibilitychange`/`focus` e polling leve pausado em segundo plano ou em status finais).
   - Impressão / exportação em PDF otimizada em folha A4 completa (`@media print`).
 - **Verificação Criptográfica de Garantia:**
-  - Assinatura **HMAC-SHA256** gerada no servidor sobre o snapshot canônico dos dados críticos da OS (estabelecimento, cliente, itens, valores, emissão e validade).
+  - Assinatura **HMAC-SHA256** gerada no servidor sobre o snapshot canônico dos dados críticos da OS (estabelecimento, cliente, itens, valores, emissão e validade calculada na emissão). O prazo mostrado ao cliente conta da entrega.
   - Código legível de autenticidade + QR Code gerado client-side (`qrcode`) apontando para a rota pública de verificação (`/verificar/[code]`), onde o servidor recalcula e valida a assinatura com `crypto.timingSafeEqual`.
 - **Processamento de Imagens Client-Side:**
   - Compressão nativa via `<canvas>` para WebP (fallback JPEG) em 720p (lado maior até `1280px`) para anexos de OS.
@@ -69,6 +74,12 @@ R2_PUBLIC_URL=
 ```bash
 npm install
 npm run dev
+```
+
+Testes (não acessam serviços reais):
+
+```bash
+npm test
 ```
 
 Build de produção:

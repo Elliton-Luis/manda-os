@@ -3,7 +3,7 @@ import crypto from "crypto";
 const PREFIX_V2 = "enc:v2:";
 const PREFIX_V1 = "enc:v1:";
 
-function getMasterSecret(): string {
+export function getMasterSecret(): string {
   const secret =
     process.env.DATA_ENCRYPTION_KEY || process.env.WARRANTY_SIGNING_SECRET || "";
   if (!secret) {

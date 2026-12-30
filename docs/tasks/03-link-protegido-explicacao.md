@@ -61,6 +61,6 @@ A aprovação também só vale para a versão que o cliente viu: o `UPDATE` tem 
 
 ## Revisão e provas
 - A segurança achou três fraquezas na primeira versão: a contagem que podia zerar sem o Redis, a aprovação de um preço que mudou e a edição que desfazia a aprovação. As três estão corrigidas e têm testes.
-- **Sem prova automática:** as telas, conferidas só por leitura.
+- **Telas:** sem teste automático no repositório. Foram conferidas num navegador na tarefa 4, que também corrigiu a largura da nota bloqueada no celular.
 - A suíte tem 241 testes e todos passam. Dos 14 erros colocados de propósito numa cópia, 13 foram pegos. O outro não muda o comportamento: duas partes do código reiniciam a janela vencida.
 - **Exceção:** `api/orders/[id]/route.ts` tem 211 linhas, 11 acima do limite. Ele diminuiu nesta tarefa.

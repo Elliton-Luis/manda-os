@@ -104,9 +104,11 @@ export function maskPhoneForPublic(phone?: string): string {
 
 export function toPublicRecord(record: StoredShareRecord): PublicShareRecord {
   const verified = verifyWarrantySeal(record.order, record.shop);
+  const order = { ...record.order };
+  delete order.customerId;
   return {
     order: {
-      ...record.order,
+      ...order,
       customerPhone: maskPhoneForPublic(record.order.customerPhone),
     },
     shop: record.shop,

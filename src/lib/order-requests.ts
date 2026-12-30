@@ -10,7 +10,7 @@ const SAVE_ORDER_MESSAGE = "Não foi possível salvar a OS.";
 const DELETE_ORDER_MESSAGE = "Não foi possível excluir a OS.";
 const SAVE_SHOP_MESSAGE = "Não foi possível salvar os dados da loja.";
 
-async function sendRequest(url: string, init: RequestInit): Promise<Response> {
+export async function sendRequest(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
   } catch {
@@ -18,7 +18,7 @@ async function sendRequest(url: string, init: RequestInit): Promise<Response> {
   }
 }
 
-async function readFailure(
+export async function readFailure(
   response: Response,
   defaultMessage: string
 ): Promise<Error> {
@@ -31,7 +31,7 @@ async function readFailure(
   );
 }
 
-async function sendJson<Body>(
+export async function sendJson<Body>(
   url: string,
   method: "PATCH" | "PUT",
   payload: unknown,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LogOut, Plus, RotateCcw, Settings } from "lucide-react";
+import { ChevronDown, LogOut, Plus, RotateCcw, Settings, Users } from "lucide-react";
 import { useOS } from "@/context/OSContext";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HelpAssistant } from "@/components/HelpAssistant";
@@ -70,9 +70,9 @@ export function Navbar() {
 
   return (
     <>
-      <header className="no-print sticky top-0 z-30 px-4 pt-4 sm:px-6">
-      <div className="glass-panel mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-xl px-4 py-2.5 sm:px-5">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="no-print sticky top-0 z-30 px-4 pt-4 max-[359px]:px-2 sm:px-6">
+      <div className="glass-panel mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-xl px-3 py-2.5 sm:gap-3 sm:px-5">
+        <div className="flex items-center gap-1.5 min-w-0 sm:gap-2.5">
           <Link href="/app" className="group flex items-center gap-2.5 min-w-0">
             {shop.logoUrl ? (
               <>
@@ -90,7 +90,16 @@ export function Navbar() {
               </>
             ) : (
               <>
-                <BrandLogo size="md" showWordmark />
+                {/* No celular o texto da marca não cabe junto dos botões. */}
+                <BrandLogo
+                  size="md"
+                  showWordmark
+                  className={
+                    isDemoAccount
+                      ? "max-sm:[&>span]:hidden"
+                      : "max-[379px]:[&>span]:hidden"
+                  }
+                />
                 <span className="hidden h-4 w-px bg-[#1b191a]/[0.12] sm:inline-block" />
                 <span className="hidden truncate text-xs font-medium text-[#5c5758] sm:inline">
                   {shop.name}
@@ -136,10 +145,22 @@ export function Navbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {dbConfigured && user && (
+            <Link
+              href="/clientes"
+              className="btn-glass flex h-9 min-w-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium text-[#494546] sm:min-w-9 sm:px-3"
+              title="Clientes"
+              aria-label="Clientes"
+            >
+              <Users className="h-4 w-4" />
+              <span className="hidden sm:inline">Clientes</span>
+            </Link>
+          )}
+
           <Link
             href="/configuracoes"
-            className="btn-glass flex h-9 w-9 items-center justify-center rounded-lg"
+            className="btn-glass flex h-9 w-8 items-center justify-center rounded-lg sm:w-9"
             title="Configurações da loja"
             aria-label="Configurações da loja"
           >
@@ -150,21 +171,24 @@ export function Navbar() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-3 text-xs font-medium text-[#9c2f38] transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#b83b45] hover:bg-[#f5e6e8]/85 hover:shadow-[0_8px_18px_-10px_rgba(184,59,69,0.35)] active:scale-[0.98]"
+              className="inline-flex h-9 min-w-8 items-center justify-center gap-1.5 rounded-lg border border-[#b83b45]/45 bg-[#f5e6e8]/45 px-2 sm:px-3 text-xs font-medium text-[#9c2f38] transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#b83b45] hover:bg-[#f5e6e8]/85 hover:shadow-[0_8px_18px_-10px_rgba(184,59,69,0.35)] active:scale-[0.98]"
               title={`Sair da conta (${user.email})`}
               aria-label="Sair da conta"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Sair</span>
+              <span className="hidden sm:inline">Sair</span>
             </button>
           )}
 
           <Link
             href="/nova"
-            className="btn-ink inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm"
+            className="btn-ink inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold sm:gap-1.5 sm:px-4 sm:text-sm"
+            aria-label="Nova OS"
           >
             <Plus className="h-4 w-4" />
-            <span>Nova OS</span>
+            <span>
+              <span className="max-[359px]:hidden">Nova </span>OS
+            </span>
           </Link>
         </div>
       </div>

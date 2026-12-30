@@ -11,6 +11,7 @@ import {
   hashToken,
   saveSharedOrder,
 } from "@/lib/kv";
+import { linkOrderCustomer, linkOrdersWithoutCustomer } from "@/lib/customers";
 import { createWarrantySeal } from "@/lib/warranty";
 import { encryptPii } from "@/lib/crypto";
 import {
@@ -49,6 +50,27 @@ function sanitizeItems(raw: unknown): OrderItem[] {
   });
 }
 
+// O cadastro do cliente nunca impede a OS: a próxima listagem liga o que faltou.
+async function tryLinkNewOrder(
+  shopId: string,
+  order: ServiceOrder
+): Promise<string | undefined> {
+  try {
+    return await linkOrderCustomer(shopId, order);
+  } catch (error) {
+    console.error("POST /api/orders customer error:", error);
+    return undefined;
+  }
+}
+
+async function tryLinkOrders(shopId: string): Promise<void> {
+  try {
+    await linkOrdersWithoutCustomer(shopId);
+  } catch (error) {
+    console.error("GET /api/orders customer link error:", error);
+  }
+}
+
 export async function GET(request: Request) {
   const auth = await getAuthenticatedContext();
   if (!auth) {
@@ -72,6 +94,7 @@ export async function GET(request: Request) {
 
   try {
     const db = await ensureSchema();
+    if (!cursor) await tryLinkOrders(auth.shop.id);
     // Listagem leve: as fotos são carregadas sob demanda ao abrir 1 OS
     return NextResponse.json(await listOrdersPage(db, auth.shop.id, after));
   } catch (error) {
@@ -247,6 +270,8 @@ export async function POST(request: Request) {
         deliveredAt ?? null,
       ],
     });
+
+    fullOrder.customerId = await tryLinkNewOrder(auth.shop.id, fullOrder);
 
     if (photos.length > 0) {
       await replaceOrderPhotos(id, auth.shop.id, photos);

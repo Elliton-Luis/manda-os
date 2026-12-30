@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { OrderForm } from "@/components/OrderForm";
+import { useCustomers } from "@/components/useCustomers";
 import { useOS } from "@/context/OSContext";
 import { ServiceOrder } from "@/types/os";
 
@@ -91,6 +92,7 @@ function EditarOSContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { getOrderById, hydrated, dbConfigured } = useOS();
   const listOrder = getOrderById(id);
+  const { customers } = useCustomers();
   const { fullOrder, failed, retry } = useFullOrder(
     hydrated && dbConfigured ? listOrder?.id : undefined
   );
@@ -98,7 +100,9 @@ function EditarOSContent({ params }: { params: Promise<{ id: string }> }) {
   if (!hydrated) return LOADING_NOTICE;
 
   const order = dbConfigured ? fullOrder : listOrder;
-  if (order) return <OrderForm existingOrder={order} />;
+  if (order) {
+    return <OrderForm existingOrder={order} customers={customers} />;
+  }
   if (!listOrder) return <OrderNotFoundNotice />;
   return failed ? <LoadFailureNotice onRetry={retry} /> : LOADING_NOTICE;
 }

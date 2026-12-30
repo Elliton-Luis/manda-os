@@ -11,7 +11,8 @@ import {
   getClientIp,
 } from "@/lib/kv";
 import { applySavedEditEffects } from "@/lib/order-edit-effects";
-import { saveOrderEdit } from "@/lib/order-edit-store";
+import { OrderEditResult, saveOrderEdit } from "@/lib/order-edit-store";
+import { linkOrderCustomer } from "@/lib/customers";
 import { deleteFromR2ByUrl } from "@/lib/r2";
 import {
   isSameOriginRequest,
@@ -70,6 +71,20 @@ function fail(error: string, status: number): NextResponse {
   return NextResponse.json({ error }, { status });
 }
 
+// Se a ligação falhar, a OS fica sem cliente e a próxima listagem a liga.
+async function tryLinkEditedOrder(
+  { previous, updated }: Extract<OrderEditResult, { outcome: "saved" }>,
+  shopId: string
+): Promise<string | undefined> {
+  if (updated.customerId) return updated.customerId;
+  try {
+    return await linkOrderCustomer(shopId, updated, previous);
+  } catch (error) {
+    console.error("PATCH /api/orders/[id] customer error:", error);
+    return undefined;
+  }
+}
+
 async function editOrder(
   request: Request,
   orderId: string,
@@ -87,6 +102,7 @@ async function editOrder(
   if (edit.outcome === "conflict") {
     return fail("A OS mudou enquanto era salva. Tente de novo.", 409);
   }
+  edit.updated.customerId = await tryLinkEditedOrder(edit, shop.id);
   await applySavedEditEffects(edit, shop, body.photos !== undefined);
   return NextResponse.json({ order: edit.updated });
 }

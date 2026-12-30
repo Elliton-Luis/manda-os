@@ -298,6 +298,17 @@ export async function PATCH(request: Request) {
         args: [],
       });
       await db.execute({
+        sql: `
+          DELETE FROM customers
+          WHERE shop_id IN (
+            SELECT s.id FROM shops s
+            INNER JOIN users u ON u.id = s.user_id
+            WHERE u.email = 'demo@mandaos.com.br'
+          )
+        `,
+        args: [],
+      });
+      await db.execute({
         sql: "DELETE FROM shops WHERE user_id IN (SELECT id FROM users WHERE email = 'demo@mandaos.com.br')",
         args: [],
       });

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -17,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { Pagination } from "@/components/Pagination";
 import { ActionFeedbackOverlay } from "@/components/ActionFeedbackOverlay";
 import { useOS } from "@/context/OSContext";
 import { MissingPhoneNotice } from "@/components/MissingPhoneNotice";
@@ -646,39 +646,12 @@ export default function DashboardPage() {
                 );
               })}
 
-              {/* Paginação (só aparece quando há mais de 1 página) */}
-              {totalPages > 1 && (
-                <div className="glass-panel mt-4 flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs">
-                  <span className="text-[#5c5758]">
-                    Página <strong className="text-[#1b191a]">{safePage}</strong> de{" "}
-                    <strong className="text-[#1b191a]">{totalPages}</strong> ·{" "}
-                    {filteredOrders.length} pedidos
-                  </span>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={safePage <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="btn-glass inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-40"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      <span>Anterior</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={safePage >= totalPages}
-                      onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
-                      }
-                      className="btn-glass inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-40"
-                    >
-                      <span>Próxima</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
+              <Pagination
+                page={safePage}
+                totalPages={totalPages}
+                totalLabel={`${filteredOrders.length} pedidos`}
+                onChange={setPage}
+              />
             </>
           )}
         </section>
