@@ -141,7 +141,7 @@ Os testes devem ser escritos **exclusivamente** a partir deste contrato (e dos t
 - `toPublicRecord(record: StoredShareRecord): PublicShareRecord`
   - **Nunca** deve expor `ownerTokenHash` no objeto retornado.
   - Deve mascarar `order.customerPhone` (sem os dígitos do meio) e remover `order.customerId`.
-  - Omitir `technicalNotes`: aguarda decisão do dono (a nota mostra a observação técnica ao cliente?).
+  - Deve manter `order.technicalNotes` com o valor exato: o cliente vê a observação técnica na nota pública, depois de digitar os 4 últimos números do WhatsApp (decisão do dono, 2026-12-30).
 - `checkRateLimit(key: string, maxRequests: number, windowSeconds: number): Promise<boolean>`
   - Dentro do limite (`<= maxRequests` na janela): retorna `true`.
   - Ao exceder `maxRequests` para a mesma `key`: retorna `false`.

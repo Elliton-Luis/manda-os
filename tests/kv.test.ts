@@ -116,13 +116,11 @@ describe("@/lib/kv", () => {
     assert.ok(!pub.order.customerPhone.includes("98765"));
   });
 
-  it(
-    "toPublicRecord omits technicalNotes",
-    { todo: "decisão do dono: a nota mostra a observação técnica ao cliente?" },
-    () => {
-      assert.equal("technicalNotes" in toPublicRecord(stored).order, false);
-    }
-  );
+  it("toPublicRecord keeps technicalNotes for the customer", () => {
+    const pub = toPublicRecord(stored);
+
+    assert.equal(pub.order.technicalNotes, "Placa-mãe com curto interno - uso interno");
+  });
 
   it("checkRateLimit enforces limits per key independently", async () => {
     const keyA = `test-rl-a-${Date.now()}-${Math.random()}`;
